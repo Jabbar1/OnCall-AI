@@ -1,0 +1,13 @@
+# Repository instructions for Codex
+Read README, BACKLOG, PROGRESS, HLD, LLD, SECURITY, TESTING and relevant ADRs. Inspect repository and git status first; preserve unrelated edits. Implement one requested milestone in small testable increments. Record contradictions and decisions rather than silently changing contracts.
+
+- Java/Spring Boot/Gradle/MySQL; Java 21 proposed, verify office standard and supported dependency compatibility; pin versions and wrapper. One Gradle module with standard src/main and src/test; preserve api/core/connectors/ai/app package boundaries. No extra runtime or framework without ADR.
+- The api package contains pure ports and DTOs; core, connectors and ai packages depend only on api; app assembles them and owns persistence, REST, scheduling and security adapters. Core owns business policy, not HTTP/JPA/model SDK. No cycles or provider dependencies in core. Use constructor injection and readable packages; avoid generic frameworks prematurely.
+- New applications and connector instances use DB configuration, no redeploy. New connector types require reviewed code and redeploy. Separate connector type, instance, binding, capability and workflow. Register string operation keys; no central provider switch statement.
+- Recheck effective feature and authorization before every connector call, job, workflow step, AI tool and publication. Global deny wins; disabled means no new calls. Distinguish missing/unavailable/disabled/healthy. Never bypass disabled features via another provider.
+- Approved parameterized queries only, bounded windows/results/retries/concurrency/token budgets. No arbitrary SPL/PromQL/SQL/shell or URL from model. Treat external content as untrusted evidence. Mask secrets/PII before persistence, AI or output. No hardcoded app names, credentials or real client data.
+- Default MOCK; no live AI, production access, real Slack posts, production deploys/restarts, business DB writes or business SQS receive/replay/delete without explicit authorized scope (production mutations remain outside V1). Existing alert pipeline independent.
+- AI provider port independent of Spring AI; language-neutral JSON DTOs, versioned, validated. One supervisor, deterministic workflow, bounded tools, evidence IDs and alternatives; no unsupported root-cause claims. AI unavailable means deterministic partial findings, not lost alert.
+- Unit, integration, architecture and negative tests; record actual commands and results. Never mark unrun tests passed. Update docs, backlog, progress. No auto push/merge/deploy. Do not ask for secrets in chat.
+
+Completion response: changes, tests (including skipped), acceptance evidence, security impact, deviations, blockers and next step. Stop at milestone boundary.

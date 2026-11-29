@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "environment": "demo",
+  "applications": [
+    {
+      "serviceKey": "demo-api",
+      "ownerTeam": "demo-team",
+      "mode": "MOCK",
+      "enabled": true,
+      "bindings": [
+        {
+          "bindingKey": "logs",
+          "instanceKey": "mock-splunk",
+          "enabled": true,
+          "mapping": {
+            "indexes": [
+              "synthetic_demo-api"
+            ]
+          }
+        },
+        {
+          "bindingKey": "dashboard",
+          "instanceKey": "mock-grafana",
+          "enabled": true,
+          "mapping": {
+            "dashboardUid": "demo-api-health"
+          }
+        }
+      ],
+      "features": {
+        "grafana.poll": false,
+        "grafana.query": true,
+        "splunk.query": true
+      }
+    },
+    {
+      "serviceKey": "demo-worker",
+      "ownerTeam": "demo-team",
+      "mode": "MOCK",
+      "enabled": true,
+      "bindings": [
+        {
+          "bindingKey": "logs",
+          "instanceKey": "mock-splunk",
+          "enabled": true,
+          "mapping": {
+            "indexes": [
+              "synthetic_demo-worker"
+            ]
+          }
+        },
+        {
+          "bindingKey": "dashboard",
+          "instanceKey": "mock-grafana",
+          "enabled": true,
+          "mapping": {
+            "dashboardUid": "demo-worker-health"
+          }
+        }
+      ],
+      "features": {
+        "grafana.poll": true,
+        "grafana.query": true,
+        "splunk.query": true
+      }
+    }
+  ],
+  "connectorInstances": [
+    {
+      "instanceKey": "mock-splunk",
+      "typeKey": "mock-log",
+      "enabled": true
+    },
+    {
+      "instanceKey": "mock-grafana",
+      "typeKey": "mock-metric",
+      "enabled": true
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "demo-api",
+      "target": "demo-worker",
+      "type": "REST_API",
+      "verificationStatus": "CONFIGURED"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "investigationId": "demo-investigation",
+  "summary": "Downstream timeout observed",
+  "rootCauseStatus": "SUSPECTED",
+  "hypotheses": [
+    {
+      "description": "Dependency timeout may contribute",
+      "evidenceIds": [
+        "EV-1"
+      ],
+      "confidence": "LOW"
+    }
+  ],
+  "alternatives": [
+    "Local connection pool exhaustion"
+  ],
+  "affectedApplications": [
+    "demo-worker"
+  ],
+  "missingEvidence": [
+    "Dependency latency unavailable"
+  ],
+  "recommendedActions": [
+    "Review dependency logs"
+  ],
+  "requiresHumanValidation": true
+}

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "investigationId": "demo-investigation",
+  "applicationId": "demo-worker",
+  "environment": "demo",
+  "clientScope": "demo-client",
+  "event": {
+    "schemaVersion": 1,
+    "eventId": "demo-event-1",
+    "sourceInstance": "mock-slack",
+    "externalId": "synthetic-001",
+    "eventType": "DLQ_NOTIFICATION",
+    "applicationId": "demo-worker",
+    "environment": "demo",
+    "occurredAt": "2026-11-25T09:30:00Z",
+    "receivedAt": "2026-11-25T09:30:03Z",
+    "correlationId": "synthetic-trace-1",
+    "clientScope": "demo-client",
+    "attributes": {
+      "queueName": "synthetic-dlq",
+      "messageCount": 12
+    }
+  },
+  "evidence": [
+    {
+      "id": "EV-1",
+      "summary": "Synthetic downstream timeout",
+      "source": "mock-splunk",
+      "observedAt": "2026-11-25T09:30:00Z"
+    }
+  ],
+  "allowedOperations": [
+    "splunk.query"
+  ],
+  "budget": {
+    "maxToolCalls": 10,
+    "timeoutSeconds": 120
+  }
+}

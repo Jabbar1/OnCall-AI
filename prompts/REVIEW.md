@@ -1,0 +1,2 @@
+# Independent review
+Review git diff against AGENTS, architecture and acceptance tests. Flag cycles, SDK leakage into core, overengineering, hardcoded apps, stale policy, cross-client access, unsafe queries, unbounded retries, secrets, false healthy states, unsupported RCA and unnecessary second runtime. Run relevant tests if permitted; findings by severity/file/line, evidence and suggested fixes/tests. Do not mark unverified work complete. No production access.

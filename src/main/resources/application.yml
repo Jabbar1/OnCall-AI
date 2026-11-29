@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 5000
+      connection-init-sql: "SET time_zone = '+00:00'"
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    drop-first: false
+  sql:
+    init:
+      mode: never
+  application:
+    name: qcs-oncall-ai
+  profiles:
+    default: local
+server:
+  address: 127.0.0.1
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+oncall:
+  mode: MOCK
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

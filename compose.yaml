@@ -1,0 +1,23 @@
+name: qcs-oncall-local
+services:
+  mysql:
+    image: mysql:8.4.7
+    environment:
+      MYSQL_DATABASE: qcs_oncall
+      MYSQL_USER: qcs_app
+      MYSQL_PASSWORD: ${QCS_DB_PASSWORD:?Run python3 scripts/init-local-env.py}
+      MYSQL_ROOT_PASSWORD: ${QCS_MYSQL_ROOT_PASSWORD:?Run python3 scripts/init-local-env.py}
+      TZ: UTC
+    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_as_cs"]
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h 127.0.0.1 -u $$MYSQL_USER -D $$MYSQL_DATABASE -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+volumes:
+  mysql-data:
