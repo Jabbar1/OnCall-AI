@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Applications · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar">
+  <a class="brand" th:href="@{/admin}">QCS OnCall AI</a>
+  <form method="post" th:action="@{/admin/logout}">
+    <input type="hidden" name="csrf" th:value="${csrf}"><button class="secondary" type="submit">Sign out</button>
+  </form>
+</div></header>
+<main class="frame">
+  <nav class="admin-nav" aria-label="Administration">
+    <a th:if="${selected}" th:href="@{/admin/monitors(environment=${selected})}">Monitors</a>
+    <a th:if="${globalAdmin}" th:href="@{/admin/connectors}">Connector instances</a><a th:if="${globalAdmin}" th:href="@{/admin/audit}">Configuration audit</a>
+  </nav>
+  <div class="toolbar">
+    <h1>Applications</h1>
+    <a class="button" th:if="${selected}" th:href="@{/admin/applications/new(environment=${selected})}">Create application</a>
+  </div>
+  <section class="panel">
+    <form class="environment" th:if="${!environments.isEmpty()}" method="get" th:action="@{/admin/applications}">
+      <label for="environment">Environment</label>
+      <div class="inline">
+        <select id="environment" name="environment">
+          <option th:each="environment : ${environments}" th:value="${environment.key}" th:text="${environment.key}" th:selected="${environment.key == selected}"></option>
+        </select>
+        <button class="secondary" type="submit">Apply</button>
+      </div>
+    </form>
+    <div th:if="${!rows.isEmpty()}" class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Application</th><th scope="col">Owner</th><th scope="col">Profile</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+        <tr th:each="app : ${rows}">
+          <th scope="row"><a th:href="@{/admin/applications/{id}(id=${app.id})}" th:text="${app.serviceKey}"></a></th>
+          <td th:text="${app.ownerTeam}"></td>
+          <td th:text="${app.profileKey ?: 'None'}"></td>
+          <td><span class="status" th:classappend="${app.enabled} ? ' active' : ''" th:text="${app.enabled} ? 'Enabled' : 'Disabled'"></span></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <p th:if="${selected == null}">There are no environments available to this administrator.</p>
+    <p th:if="${selected != null && rows.isEmpty()}">There are no applications on this page.</p>
+    <a th:if="${next != null}" th:href="@{/admin/applications(environment=${selected},afterId=${next})}">Next page</a>
+  </section>
+</main>
+</body>
+</html>

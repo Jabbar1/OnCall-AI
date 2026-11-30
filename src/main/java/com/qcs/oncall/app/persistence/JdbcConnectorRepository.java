@@ -35,11 +35,16 @@ public final class JdbcConnectorRepository implements ConnectorRepository {
         catch(JsonProcessingException failure) { throw new IllegalStateException("Invalid persisted operation keys",failure); }
     }
     private long register(Descriptor descriptor,String actor) {
-        // Atomic insert-or-lock avoids competing first registrations; never overwrite an existing definition.
-        jdbc.update("INSERT INTO connector_types(type_key,schema_version,operations_json) VALUES (?,?,?) ON DUPLICATE KEY UPDATE id=id",
-                descriptor.key(),descriptor.schemaVersion(),encode(new TreeSet<>(descriptor.operations())));
+        boolean registered;
+        try {
+            jdbc.update("INSERT INTO connector_types(type_key,schema_version,operations_json) VALUES (?,?,?)",
+                    descriptor.key(),descriptor.schemaVersion(),encode(new TreeSet<>(descriptor.operations())));
+            registered = true;
+        } catch (DuplicateKeyException existingType) {
+            registered = false;
+        }
         long id=jdbc.queryForObject("SELECT id FROM connector_types WHERE type_key=? FOR UPDATE",Long.class,descriptor.key());
-        var stored=jdbc.queryForObject("SELECT schema_version,operations_json FROM connector_types WHERE id=?",
+        var stored=jdbc.queryForObject("SELECT schema_version,operations_json FROM connector_types WHERE id=? FOR UPDATE",
                 (rs,row)->new Descriptor(descriptor.key(),rs.getInt(1),operations(rs.getString(2))),id);
         if (!descriptor.equals(stored)) throw new IllegalStateException("Persisted connector schema does not match registered code");
         for(String operation:new TreeSet<>(descriptor.operations())) {
@@ -48,7 +53,7 @@ public final class JdbcConnectorRepository implements ConnectorRepository {
             var valid=jdbc.queryForObject("SELECT schema_version=1 AND default_enabled=false FROM feature_definitions WHERE feature_key=?",Boolean.class,operation);
             if (!Boolean.TRUE.equals(valid)) throw new IllegalStateException("Incompatible operation definition");
         }
-        audit(actor,"CONNECTOR_TYPE",Long.toString(id),"REGISTER",null,descriptor);
+        if (registered) audit(actor,"CONNECTOR_TYPE",Long.toString(id),"REGISTER",null,descriptor);
         return id;
     }
     @Override public List<Descriptor> descriptors() {
@@ -70,6 +75,13 @@ public final class JdbcConnectorRepository implements ConnectorRepository {
     }
     @Override public Optional<Instance> instance(String key) {
         return jdbc.query(INSTANCES+" WHERE i.instance_key=?",instanceMapper,key).stream().findFirst();
+    }
+    @Override public List<Instance> instances(long afterId, int limit) {
+        page(afterId, limit);
+        return List.copyOf(jdbc.query(INSTANCES+" WHERE i.id>? ORDER BY i.id LIMIT ?",instanceMapper,afterId,limit));
+    }
+    private static void page(long afterId, int limit) {
+        if (afterId < 0 || limit < 1 || limit > 200) throw new IllegalArgumentException("Invalid page bounds");
     }
     @Override public Optional<Instance> instanceById(long id) {
         return jdbc.query(INSTANCES+" WHERE i.id=?",instanceMapper,id).stream().findFirst();
@@ -95,6 +107,14 @@ public final class JdbcConnectorRepository implements ConnectorRepository {
             var operations=operations(tree.required("operations").toString());
             return new Binding(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getLong(4),rs.getBoolean(5),resources,operations,rs.getLong(7));
         } catch(JsonProcessingException failure) { throw new IllegalStateException("Invalid persisted binding",failure); }
+    }
+    @Override public List<Binding> bindings(long appId, long afterId, int limit) {
+        page(afterId, limit);
+        return List.copyOf(jdbc.query(BINDINGS+" WHERE application_id=? AND id>? ORDER BY id LIMIT ?",
+                this::readBinding,appId,afterId,limit));
+    }
+    @Override public Optional<Binding> bindingById(long appId, long bindingId) {
+        return jdbc.query(BINDINGS+" WHERE application_id=? AND id=?",this::readBinding,appId,bindingId).stream().findFirst();
     }
     @Override public Optional<Binding> binding(long appId,String key) {
         return jdbc.query(BINDINGS+" WHERE application_id=? AND binding_key=?",this::readBinding,appId,key).stream().findFirst();

@@ -41,9 +41,9 @@ class DatabaseIntegrationTest {
     @AfterAll void close() { if (context != null) context.close(); }
     private String key() { return "test-" + UUID.randomUUID(); }
 
-    @Test void cleanMigrationCreatesTwelveInnoDbTablesAndRestartDoesNotReapply() {
-        assertEquals(12, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
-        assertEquals(12, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name NOT IN ('DATABASECHANGELOG','DATABASECHANGELOGLOCK') AND engine = 'InnoDB'", Integer.class));
+    @Test void cleanMigrationCreatesTwentySevenInnoDbTablesAndRestartDoesNotReapply() {
+        assertEquals(28, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
+        assertEquals(27, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name NOT IN ('DATABASECHANGELOG','DATABASECHANGELOGLOCK') AND engine = 'InnoDB'", Integer.class));
         String key = key();
         repository.create(key, true, "test-actor");
         repository.setEnabled(key, false, 0, "test-actor");
@@ -52,7 +52,7 @@ class DatabaseIntegrationTest {
         var stored = repository.find(key).orElseThrow();
         assertFalse(stored.enabled());
         assertEquals(1, stored.revision());
-        assertEquals(12, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
+        assertEquals(28, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
     }
 
     private void assertCheckViolation(org.junit.jupiter.api.function.Executable action) {
@@ -113,6 +113,30 @@ class DatabaseIntegrationTest {
         assertEquals(LocalDateTime.ofInstant(timestamp,ZoneOffset.UTC),jdbc.queryForObject(
                 "SELECT occurred_at FROM configuration_audit WHERE resource_key=?",LocalDateTime.class,key));
         assertEquals("+00:00",jdbc.queryForObject("SELECT @@session.time_zone",String.class));
+    }
+
+    @Test void eventInboxDeduplicatesAndRollsBackWhenProcessingEnqueueFails() {
+        var inbox = context.getBean(com.qcs.oncall.api.contract.event.EventInbox.class);
+        String environment = key(), service = key(), source = key();
+        repository.create(environment, true, "test-actor");
+        context.getBean(com.qcs.oncall.core.registry.ApplicationRegistry.class)
+                .register(service, environment, null, "test-team", true, "test-actor");
+        var now = Instant.parse("2026-11-29T12:00:00Z");
+        var event = new com.qcs.oncall.api.contract.event.OperationalEvent(
+                1, key(), source, key(), "TEST", service, environment, now, now, null, "client-one", Map.of("count", 1));
+        jdbc.execute("ALTER TABLE outbox ADD CONSTRAINT reject_processing CHECK (type <> 'PROCESS_EVENT')");
+        try {
+            assertCheckViolation(() -> inbox.accept(event));
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM operational_events WHERE source_instance=?", Integer.class, source));
+        } finally {
+            jdbc.execute("ALTER TABLE outbox DROP CHECK reject_processing");
+        }
+
+        assertEquals(com.qcs.oncall.api.contract.event.EventInbox.Acceptance.ACCEPTED, inbox.accept(event));
+        assertEquals(com.qcs.oncall.api.contract.event.EventInbox.Acceptance.DUPLICATE, inbox.accept(event));
+        long storedId = jdbc.queryForObject("SELECT id FROM operational_events WHERE source_instance=?", Long.class, source);
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM outbox WHERE idempotency_key=? AND state='PENDING'",
+                Integer.class, "process-event:" + storedId));
     }
 
     @Test void eventAndOutboxIdempotencyAndAtomicRollback() {
@@ -311,6 +335,20 @@ class DatabaseIntegrationTest {
                 ()->connectors().updateBinding(b,env,"metrics",false,Map.of("dashboardUid","valid"),Set.of("grafana.query"),0,"test-actor"));
         assertTrue(connectors().binding(a,env,"metrics").orElseThrow().enabled());
     }
+    @Test void creatingAnotherInstanceDoesNotAuditAnotherTypeRegistration() {
+        var first = connectors().createInstance("mock-grafana", key(), "mock://grafana", true, "test-actor");
+        var second = connectors().createInstance("mock-grafana", key(), "mock://grafana", true, "test-actor");
+        long typeId = jdbc.queryForObject("SELECT id FROM connector_types WHERE type_key='mock-grafana'", Long.class);
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM configuration_audit
+                WHERE resource_type='CONNECTOR_TYPE' AND action='REGISTER' AND resource_key=?
+                """, Integer.class, Long.toString(typeId)));
+        assertEquals(2, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM configuration_audit WHERE resource_type='CONNECTOR_INSTANCE'
+                AND action='CREATE' AND resource_key IN (?,?)
+                """, Integer.class, Long.toString(first.id()), Long.toString(second.id())));
+    }
+
     @Test void connectorAuditFailureRollsBackAndInstanceRevisionIsChecked() {
         String instance=key();
         var before=connectors().createInstance("mock-grafana",instance,"mock://grafana",true,"test-actor");

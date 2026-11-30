@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feature settings · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin/applications/{id}/bindings(id=${app.id})}">← Connector bindings</a>
+  <h1>Feature settings</h1>
+  <p><strong th:text="${app.serviceKey}"></strong> · <span th:text="${binding.key}"></span></p>
+  <section class="panel">
+    <form method="get" th:action="@{/admin/applications/{id}/bindings/{bid}/features(id=${app.id},bid=${binding.id})}">
+      <label for="clientScope">Client scope</label>
+      <div class="inline">
+        <input id="clientScope" name="clientScope" maxlength="64" required th:value="${clientScope}">
+        <button class="secondary" type="submit">Inspect</button>
+      </div>
+    </form>
+  </section>
+  <section class="panel" th:each="feature : ${features}">
+    <h2 th:text="${feature.key}"></h2>
+    <p class="status" th:classappend="${feature.effectiveEnabled} ? 'active' : ''" th:text="${feature.effectiveEnabled} ? 'Enabled' : 'Disabled'"></p>
+    <dl><dt>Policy source</dt><dd th:text="${feature.provenance}"></dd><dt>Reason</dt><dd th:text="${feature.reason}"></dd></dl>
+    <form method="post" th:action="@{/admin/applications/{id}/bindings/{bid}/features/{key}(id=${app.id},bid=${binding.id},key=${feature.key})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="clientScope" th:value="${clientScope}">
+      <input type="hidden" name="revision" th:value="${feature.revision}">
+      <label>Application override
+        <select name="enabled" required>
+          <option value="">Choose a preference</option>
+          <option value="true">Enable</option><option value="false">Disable</option>
+        </select>
+      </label>
+      <button type="submit">Save preference</button>
+    </form>
+  </section>
+  <p th:if="${clientScope != null && features.isEmpty()}">There are no operations on this binding.</p>
+</main>
+</body>
+</html>

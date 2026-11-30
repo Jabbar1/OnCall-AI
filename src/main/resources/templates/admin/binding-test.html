@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connection test · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin/applications/{id}/bindings(id=${app.id})}">← Connector bindings</a>
+  <h1>Connection test</h1>
+  <section class="panel">
+    <p class="status" th:text="${result.status}"></p>
+    <p th:text="${result.reason}"></p>
+  </section>
+</main>
+</body>
+</html>

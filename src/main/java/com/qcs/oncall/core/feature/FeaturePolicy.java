@@ -15,17 +15,17 @@ public final class FeaturePolicy implements PolicyGate {
             var loaded=store.read(request);
             if(loaded.isEmpty()) return deny(MISSING,"Required configuration is missing","REGISTRY");
             var state=loaded.get();
-            if(state.emergencyDisabled()) return deny(DISABLED,"Global emergency disable","GLOBAL_DENY");
-            if(!state.environmentEnabled()) return deny(DISABLED,"Environment disabled","ENVIRONMENT_DENY");
-            if(!state.applicationEnabled()) return deny(DISABLED,"Application disabled","APPLICATION_DENY");
-            if(!state.instanceEnabled()) return deny(DISABLED,"Connector instance disabled","INSTANCE_DENY");
-            if(!state.bindingEnabled()) return deny(DISABLED,"Application binding disabled","BINDING_DENY");
+            if(state.emergencyDisabled()) return new Decision(DISABLED,"Global emergency disable","GLOBAL_DENY",state);
+            if(!state.environmentEnabled()) return new Decision(DISABLED,"Environment disabled","ENVIRONMENT_DENY",state);
+            if(!state.applicationEnabled()) return new Decision(DISABLED,"Application disabled","APPLICATION_DENY",state);
+            if(!state.instanceEnabled()) return new Decision(DISABLED,"Connector instance disabled","INSTANCE_DENY",state);
+            if(!state.bindingEnabled()) return new Decision(DISABLED,"Application binding disabled","BINDING_DENY",state);
             if(!"MOCK".equals(state.mode())) return deny(FORBIDDEN,"Only mock execution is implemented","MODE");
             if(!state.declaredOperations().contains(request.operation()) || !state.bindingOperations().contains(request.operation()))
                 return deny(FORBIDDEN,"Operation not granted on binding","OPERATION");
             if(state.preferences().isEmpty()) return deny(INVALID_CONFIG,"Missing default preference","DEFINITION");
             var effective=state.preferences().get(state.preferences().size()-1);
-            if(!effective.enabled()) return deny(DISABLED,"Feature disabled",effective.source());
+            if(!effective.enabled()) return new Decision(DISABLED,"Feature disabled",effective.source(),state);
             // Recheck caller grants after the database read, too.
             if(!authorization.allows(request)) return deny(FORBIDDEN,"Caller scope revoked","AUTHORIZATION");
             return new Decision(ALLOWED,"Enabled",effective.source(),state);

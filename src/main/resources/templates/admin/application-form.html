@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${id == null} ? 'Create application · QCS OnCall AI' : 'Edit application · QCS OnCall AI'">Application</title>
+  <link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin/applications(environment=${input.environmentKey})}">← Applications</a>
+  <a class="next-link" th:if="${id != null}" th:href="@{/admin/applications/{id}/bindings(id=${id})}">Connector bindings</a>
+  <h1 th:text="${id == null} ? 'Create application' : 'Edit application'"></h1>
+  <section class="panel">
+    <p>Environment <strong th:text="${input.environmentKey}"></strong></p>
+    <p class="error" th:if="${error}" th:text="${error}" role="alert"></p>
+    <p th:if="${id != null && error != null}"><a th:href="@{/admin/applications/{id}(id=${id})}">Reload saved settings</a></p>
+    <form method="post" th:action="${id == null} ? @{/admin/applications} : @{/admin/applications/{id}(id=${id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input th:if="${id == null}" type="hidden" name="environmentKey" th:value="${input.environmentKey}">
+      <input th:if="${id != null}" type="hidden" name="expectedRevision" th:value="${input.expectedRevision}">
+      <label for="serviceKey">Application key</label>
+      <input id="serviceKey" name="serviceKey" required maxlength="128" pattern="[a-z][a-z0-9_\-]*"
+          th:value="${input.serviceKey}" th:readonly="${id != null}">
+      <label for="ownerTeam">Owner team</label>
+      <input id="ownerTeam" name="ownerTeam" required maxlength="128" th:value="${input.ownerTeam}">
+      <label for="profileKey">Profile key (optional)</label>
+      <input id="profileKey" name="profileKey" maxlength="64" pattern="[a-z][a-z0-9_\-]*" th:value="${input.profileKey}">
+      <label class="check"><input name="enabled" type="checkbox" value="true" th:checked="${input.enabled}"> Enabled</label>
+      <button type="submit" th:text="${id == null} ? 'Create application' : 'Save changes'"></button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

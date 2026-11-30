@@ -15,10 +15,13 @@ public interface ConnectorRepository {
     java.util.List<Descriptor> descriptors();
     Instance createInstance(Descriptor descriptor, String key, String endpoint, boolean enabled, String actor);
     Optional<Instance> instance(String key);
+    java.util.List<Instance> instances(long afterId, int limit);
     Optional<Instance> instanceById(long id);
     Instance setInstanceEnabled(String key, boolean enabled, long revision, String actor);
     Binding createBinding(long applicationId, long instanceId, String key, boolean enabled,
                           Map<String, String> mapping, Set<String> operations, String actor);
+    java.util.List<Binding> bindings(long appId, long afterId, int limit);
+    Optional<Binding> bindingById(long appId, long bindingId);
     Optional<Binding> binding(long applicationId, String key);
     Binding updateBinding(long applicationId, String key, boolean enabled, Map<String, String> mapping,
                           Set<String> operations, long revision, String actor);

@@ -293,3 +293,333 @@ by missing credentials.
   workspace has no Git metadata. No live calls, deployments, or database
   migrations were performed. M1 remains open. Next verify T03/T04 with MySQL and
   wire the polling scheduler to the guarded dispatcher.
+
+## 2026-11-29 — M1 local foundation completion and verification
+- Wired the opt-in 30-second mock timer to bounded, explicit polling grants,
+  fresh policy reconciliation and guarded dispatch. Added MySQL regression
+  coverage for a committed disable, a concurrent admitted call, shared-instance
+  isolation, independent query enablement and global deny.
+- Fixed connector type registration audit so an additional instance records
+  its own creation without duplicating the type registration event.
+- Added opt-in bearer-authenticated local administration with explicit
+  environment/global scope, bounded request bodies and pagination, registry
+  CRUD, application feature revisions, emergency disable, scoped metadata tests
+  and global audit reads. The caller's configured identity supplies the audit actor.
+- Added a versioned normalized event and inbox port. The JDBC adapter writes
+  the event and processing intent atomically, deduplicates by source and
+  external ID and rejects unknown application scope. Durable worker leases
+  and retry execution are later work.
+- Added versioned investigation DTOs and a deterministic mock intelligence
+  provider with scope, version and evidence validation. No tools or model calls.
+- Java 21: `./gradlew --offline check bootJar` passed with 54 tests and an
+  executable JAR. `./gradlew --offline integrationTest` stopped during suite
+  initialization because Testcontainers could not find Docker. None of its
+  pinned MySQL 8.4 test bodies ran.
+- Ran `./gradlew --offline check integrationTest bootJar` in a temporary
+  verification copy with only the Testcontainers fixtures pointed at isolated
+  loopback MySQL 9.7 schemas. All 54 unit/architecture and 36 integration tests
+  passed with no errors or skips. Built-JAR smoke with
+  `python3 scripts/smoke-local.py` returned HTTP health UP against a separate
+  disposable schema. The MySQL and application processes were stopped.
+- The earlier native integration attempt surfaced a collation mismatch in the
+  new audit assertion and an existing fault-injection CHECK that rejected its
+  setup row. The audit assertion now uses a string ID parameter. The CHECK
+  rejects the attempted revision while preserving valid setup.
+- The normal profiles still enforce MOCK and loopback. REST and the timer are
+  disabled by default. The local timer and admission guarantee are
+  single-process. Public event ingress, live integrations, SSO and production
+  access were outside this increment. No push, deploy or work against a
+  business database. Keep M1 open until the pinned MySQL 8.4 acceptance run.
+
+## 2026-11-29 — M1 inherited preference REST endpoints
+- Added revision-checked environment and profile preference updates to the local
+  admin API. Environment access is scoped to the configured administrator.
+  Profile updates require global scope because applications in multiple
+  environments can share a profile. Both use the existing audited policy store
+  and its dispatch admission boundary.
+- HTTP tests verify cross-environment and profile authorization, stale
+  revisions, missing profiles, application override precedence and the audit
+  record for a global profile update. Updated the REST contract and backlog.
+- Java 21: `./gradlew --offline check bootJar` passed 54 tests and rebuilt the
+  executable JAR. The temporary native MySQL 9.7 fixture passed all 37
+  integration tests using `./gradlew --offline check integrationTest bootJar`.
+  The built-JAR smoke script returned health UP. No failures, errors or skips
+  in the native runs. The disposable database and app were stopped.
+- Docker is still unavailable in this workspace. The pinned MySQL 8.4 suite
+  was not rerun in this increment and remains the M1 sign-off gate. M2 starts
+  with the server-rendered application list, create and edit flow.
+
+## 2026-11-29 — Native development toolchain and pinned M1 acceptance
+- Installed Microsoft OpenJDK 21.0.13.1 in the macOS user JavaVirtualMachines
+  directory and signed Docker Desktop 4.100.1 in Applications. Verified
+  Docker Engine 29.9.3 and Compose v5.7.1. Existing Python, MySQL and the
+  repository's Gradle wrapper were already available.
+- With the installed Java 21, `./gradlew --offline --rerun-tasks check bootJar`
+  passed 54 unit/architecture tests and rebuilt the executable JAR.
+- With Docker Desktop's user socket selected via DOCKER_HOST and
+  TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE pointing to /var/run/docker.sock
+  inside the Docker VM, `./gradlew --offline check integrationTest bootJar`
+  passed all 37 integration tests on pinned mysql:8.4.7. No failures, errors
+  or skips. This ran the repository's original Testcontainers fixtures.
+- M1 MOCK acceptance is complete. M2 begins with the server-rendered
+  application list, create and edit flow. No deployment or business database
+  changes were made.
+
+## 2026-11-29 — M2-01 application administration
+- Added the opt-in Thymeleaf browser flow at /admin for listing, creating and
+  editing applications. It uses the existing environment scope, application
+  registry, audited writes and optimistic revisions. Shared CSS is served
+  locally. Connector, feature and audit pages remain M2-02 and M2-03.
+- Local credentials are shared with REST. Browser authentication uses a rotated
+  session ID, HTTP-only SameSite Strict cookie, 15-minute idle expiry, and
+  CSRF protection. REST retains bearer authentication. Updated ADR-011 to
+  record the Spring Boot-managed Thymeleaf and local stylesheet choice.
+- The new browser-flow test caught two defects. Form saves now send 303 See
+  Other and missing checkbox values map to disabled. The final original
+  Testcontainers run on Docker Desktop with mysql:8.4.7 passed
+  `./gradlew --offline check integrationTest bootJar` on Java 21. XML totals
+  were 54 unit/architecture and 38 integration tests with zero failures,
+  errors or skips. Rebuilt the executable JAR.
+- No live calls, deployment or business database access. Next M2 increment
+  is connector instance and binding management.
+
+## 2026-11-29 — M2 connector, feature and audit acceptance
+- Added browser pages to create and enable shared mock connector instances,
+  manage application bindings and run separately authorized connection tests.
+  Application feature forms show the effective decision and provenance for an
+  explicit binding and client scope. Global administrators can browse the
+  paginated audit with escaped details. The browser and REST paths reuse the
+  same scoped policy inspection, connector test and audit queries.
+- HTTP regression coverage verifies shared-instance binding isolation, an
+  unsupported endpoint, scope and CSRF rejection, stale revisions, independent
+  poll/query preferences, global-deny provenance, scoped metadata grants,
+  disabled calls, and audit visibility.
+- Java 21 with the original Docker-backed mysql:8.4.7 fixtures:
+  `./gradlew --offline check integrationTest bootJar` passed in 1m 27s.
+  XML reports record 54 unit/architecture and 39 integration tests, with no
+  failures, errors or skips. The JAR was rebuilt. No live integrations,
+  deployment, or business database access.
+- M2 local MOCK acceptance is complete. The next milestone is M3 signed Slack
+  ingress, approved Splunk query templates and a deterministic synthetic DLQ
+  investigation. M4 through M8 remain in the backlog.
+
+## 2026-11-29 — M3 deterministic synthetic DLQ investigation
+- Added opt-in signed Slack intake with raw-body HMAC, five-minute freshness,
+  bounded bodies, database authorization and global deny. It ignores own-bot,
+  unsupported and unmatched fixture events. The event inbox atomically records
+  a normalized event and processing intent before acknowledgment. Slack retries
+  deduplicate by workspace, channel and message timestamp.
+- Added the bounded mock Splunk DLQ template, structured error evidence and
+  scope-aware fingerprints. Added the opt-in worker with persisted leases,
+  bounded retry and dead letter, UTC incident grouping, complete or partial
+  findings, and a separately authorized local mock thread reply.
+- Added scoped incident and investigation reads. The browser binding form accepts
+  the mock connector mapping key and value. Shared features and actor checks
+  continue to apply. The existing M1 migration files remain unchanged and
+  the M3 route table and result tables are forward-only changes.
+- The final `./gradlew --offline check integrationTest bootJar` run on Java 21
+  and pinned Docker MySQL 8.4.7 passed 54 unit/architecture tests and 41
+  integration tests, with zero failures, errors or skips. It rebuilt the JAR.
+  The M3 acceptance path covers authorization, durable acknowledgment and
+  rollback, lease recovery, dead-letter exhaustion, grouping, mock reply
+  deduplication and direct scoped result reads. A test-only shared emergency
+  revision conflict found during development was fixed by isolating fixture state.
+- M3 MOCK acceptance is complete. No live Slack, Splunk, SQS or AI calls,
+  deployment, or business database access occurred. Real Slack formats and
+  Splunk indexes still require approved office inputs. M4 starts with dependency
+  graph configuration and safe proactive monitoring.
+
+## 2026-11-29 — M4 MOCK dependency and proactive monitoring acceptance
+- Added a MySQL-backed manual dependency graph with scoped, audited writes.
+  Upstream and downstream traversal checks per-node grants, avoids cycles,
+  bounds depth and fan-out, preserves provenance and returns partial results
+  when a branch is unavailable. Optional inferred/runtime discovery is deferred.
+- Added synthetic Prometheus and SQS metric catalogues and a separate periodic
+  mock Splunk template. The stored M3 connector descriptors remain compatible.
+  SQS exposes only scoped visible-message count and oldest-message age.
+- The opt-in mock poller stores completed hourly HTTP and five-minute log
+  windows. It compares matching UTC seasonal buckets, keeps 4xx and 5xx ratios
+  separate, and reports UNKNOWN when telemetry or comparable history is
+  insufficient. Added scoped graph, HTTP/log health and queue metrics APIs.
+- Final Java 21 and pinned Docker MySQL 8.4.7 run:
+  `./gradlew --offline check integrationTest bootJar` succeeded in 1m 29s,
+  with 57 unit/architecture tests and 42 integration tests. No failures,
+  errors or skips. The executable JAR was rebuilt. Coverage includes cycles,
+  traversal limits, partial reads, client isolation, low traffic, comparable
+  histories, scheduled storage and global deny.
+- M4 MOCK acceptance is complete. No live calls, production deployments or
+  business SQS operations were performed. Live dashboards, labels and units
+  remain dependent on the approved office inputs. The single Gradle module
+  and package boundaries are preserved. M5 is the next milestone.
+
+## 2026-11-29 — M5 MOCK investigation assistance
+- Added a Spring AI OpenAI 1.1.8 adapter behind the existing provider port
+  while preserving the single Gradle module. Verified the contract using a
+  fake ChatModel. No live model client is wired. The versioned prompt uses
+  approved structured synthetic evidence, a 256-token cap and disables
+  internal tools. Output accepts known evidence IDs only, then uses fixed
+  wording and requires human validation.
+- Added a bounded supervisor and the optional scoped DLQ log search. The
+  mock API and signed Slack fixture use a two-second work budget. Invalid
+  results, provider failure, timeout and saturation fall back to partial
+  findings. Revocation suppresses the result. Added scoped help on existing
+  investigations and allowlisted Slack questions with idempotent mock
+  outbox replies. The two reply and investigation permissions are checked
+  independently.
+- On Java 21 with pinned Docker MySQL 8.4.7, the final
+  `./gradlew --offline check integrationTest bootJar` run passed in 1m 39s.
+  All 60 unit/architecture and 42 integration tests passed with no failures
+  or skips. The JAR was rebuilt. Tests cover fake evidence, duplicate keys,
+  tool budgets, deadlines, revocation, authorization and signed mock Q&A.
+- M5 MOCK acceptance is complete. Approved model, data categories, budget,
+  retention and client configuration are still required for live activation.
+  No live AI or Slack calls, deployment or business database operations were
+  performed. M6 release identity and correlation is next.
+
+## 2026-11-29 — M6 MOCK release identity and correlation
+- Recorded immutable Jenkins build metadata and complete synthetic ECS task
+  snapshots by application and client. Replays are idempotent, conflicting IDs
+  return conflict, observed time controls ordering, and reconciliation wins
+  equal-time ties. Repeated observations of the same digest set preserve the
+  recorded transition time.
+- Added independently gated mock GitHub diff metadata and scoped pre/post
+  HTTP windows. Mixed versions and unknown digests prevent code attribution.
+  A comparison does not establish a causal link or prove live ECS state.
+- Java 21 with Docker MySQL 8.4.7:
+  `./gradlew --offline check integrationTest bootJar` succeeded in 1m 44s,
+  with 60 unit/architecture tests and 43 integration tests. No failures or
+  skips. The JAR was rebuilt. No live Jenkins, GitHub or ECS actions occurred.
+
+## 2026-11-29 — M7 MOCK operations
+- Added incident acknowledgement, escalation and verified resolution with
+  scoped actor grants, optimistic revisions and transactionally audited
+  transitions. Verified resolution requires a scoped evidence event in the
+  same incident window. Escalation records a local mock intent.
+- Added daily report schedules, calendar and time-zone boundaries, deterministic
+  partial totals, replay-safe report snapshots and separately gated mock
+  output. Optional handover and configurable workflows remain deferred.
+- Java 21 with Docker MySQL 8.4.7:
+  `./gradlew --offline check integrationTest bootJar` passed in 1m 39s,
+  with 61 unit/architecture and 44 integration tests, no failures or skips.
+  Tests cover 23-hour/25-hour days, scope, SLA, incident revisions, evidence
+  ownership, scheduled report replay, mock output and global deny.
+
+## 2026-11-29 — M8 offline pilot rehearsal
+- Added `pilotReplay`, a nine-case synthetic manifest, an evidence extractor
+  and a pilot runbook covering scope, rollback and approval gates. The
+  extractor treats missing, ambiguous and skipped results as incomplete.
+- The final Java 21 / Docker MySQL 8.4.7 command
+  `./gradlew --offline check integrationTest bootJar pilotReplay` passed in
+  2m 52s. XML reports contain 61 unit/architecture tests, 44 integration
+  tests and nine separate replay scenarios. No failures, errors or skips.
+  `python3 scripts/pilot-evidence.py` reported 9/9 PASS and generated
+  `build/pilot-evidence.json`. The JAR was rebuilt.
+- Locally authorized MOCK development is complete through the offline
+  rehearsal. The optional discovery and handover work remains deferred.
+  Approved historical inputs, enterprise SSO and security review, an
+  authorized shadow environment, measured business baseline and active
+  sign-off remain external gates. No live deployment, integration calls
+  or business SQS/database operations were performed.
+
+## 2026-11-29 — Cross-cutting code review and reliability fixes
+- Expanded the MOCK startup guard to reject destructive Liquibase settings
+  and overrides of the packaged changelog, SQL initialization, and UTC
+  connection SQL before connecting to MySQL.
+- Verified DLQ event scope against the claimed application and environment,
+  and fenced processing and retries with the active lease and attempt.
+  Added a deadline check immediately before starting an AI tool.
+- Retained each successful observation's admitted policy and verified it
+  before storing an HTTP window. Stale samples now yield missing telemetry.
+- Chose authoritative same-time ECS snapshots before applying the history
+  limit, so replay bursts do not hide the preceding deployment. A complete
+  transition time is left unknown when the bounded history is exhausted.
+- Java 21 with pinned Docker MySQL 8.4.7:
+  `./gradlew --offline check integrationTest bootJar pilotReplay` passed
+  with 67 unit/architecture, 44 integration, and nine replay tests.
+  No failures, errors, or skips. Refreshed `build/pilot-evidence.json`.
+  Also reran the release integration case with an explicit preceding-
+  snapshot assertion in a separate test task and verified it passed.
+- No database migrations, live calls, deployments, or business SQS or
+  database changes were required for this review.
+
+## 2026-11-29 — Packaged JAR real-time runtime rehearsal
+- Reviewed startup guards, HTTP authentication and request routing, persisted
+  policy, worker lease checks and mock reply idempotency. Ran the built JAR
+  on loopback against a disposable pinned MySQL 8.4.7 Docker instance.
+  Configured synthetic resources through the running REST API and used a
+  signed HTTP fixture. The scheduling loop processed the alert without a test
+  invoking the worker directly.
+- The second run verified admin session sign-in and the rendered application
+  list. The signed alert was acknowledged in 33 ms and investigation completed
+  in 3.20 seconds with one structured evidence group and one local mock reply.
+  A duplicate kept one event, a cross-client read was denied, and mock AI
+  required human validation. These timings describe one local run.
+- Emergency disable suppressed a fresh alert. Restarting the JAR against the
+  same disposable schema restored health after 12.95 seconds and preserved
+  the investigation and disabled state. After re-enable a fresh event completed
+  in 4.85 seconds. The original alert still deduplicated.
+- Two separate packaged-JAR startup checks rejected the production profile
+  and destructive Liquibase startup. Stopped the temporary JAR and MySQL
+  container after the checks. No application code changes or live service calls
+  were needed for this rehearsal.
+
+## 2026-11-30 — Configurable Splunk window checkpoints
+- Added audited, revision-checked log settings scoped to application, binding
+  and client. They can be read and changed through the local admin API.
+  Defaults preserve five-minute windows, with zero late delay, 30-second
+  retry delay, two retries and at most six catch-up windows.
+- The periodic mock log monitor persists a next window and retry state and
+  commits completed decisions and cursor changes together. Existing windows
+  retain their five-minute width. Distinct widths use distinct histories.
+  The one-process admission boundary still protects connector dispatch.
+- The first run exposed a static initialization ordering defect and a Slack
+  fixture signature that aged while the host was paused. Corrected both.
+  Java 21 and pinned Docker MySQL 8.4.7:
+  `./gradlew --offline check integrationTest bootJar` passed after the fixes.
+  Reports contain 67 unit/architecture tests and 45 integration tests with
+  no failures, errors or skips. Coverage includes persisted retry/cursor
+  state, catch-up bounds, retry exhaustion, settings conflicts and width
+  isolation. The executable JAR was rebuilt.
+- No live Splunk calls or production changes. The existing 30-second scheduler
+  cadence is preserved. A crash between the read and its checkpoint commit
+  may repeat that read.
+
+## 2026-11-30 — Named service monitor sections
+- Added a Monitors screen under the local admin Applications page. Each
+  named section has one environment and client, up to 20 selected Splunk
+  monitoring bindings, a changeable search window, and mock Slack and/or
+  email destinations. One monitor owns a binding/client checkpoint and
+  preserves its other retry settings when changing the window.
+- An elevated result records one separately authorized simulated outbox
+  alert per selected channel, binding and window. Existing effective
+  polling policy still controls searches. Email uses synthetic addresses
+  under the .test domain. No external notification transport was used.
+- Java 21 and pinned Docker MySQL 8.4.7: the final
+  `./gradlew --offline check integrationTest bootJar` run passed in 1m 34s.
+  The browser test verifies creation and rendering. The database workflow
+  verifies multiple bindings, checkpoint updates and deduplicated mock
+  Slack and email outcomes. No replay suite was run for this increment.
+
+## 2026-11-30 — Developer, tester and on-call monitor review
+
+- Developer review identified an in-flight checkpoint race and a conflict
+  between monitor window ownership and independent retry settings. The writer
+  now locks and compares the persisted checkpoint before advancing it or
+  publishing results. A monitor resize preserves late-arrival, retry and
+  catch-up settings, and direct edits can still adjust those settings.
+- Tester review identified the 200-binding picker cutoff and a gap in
+  multi-service scheduler coverage. The signed-in picker now accepts bounded
+  filters by service or service/binding key. The scheduler regression covers
+  two selected services and one unselected service, channel grants, outbox
+  deduplication and an in-flight window resize.
+- On-call review identified missing results on the Monitors page. The page now
+  uses the same scoped health reader as the API and shows the latest fresh
+  window, counts and baseline where available. Mock outbox entries now include
+  the service and environment. Polling and alert authorization remain scoped.
+  Individual request tracing requires a shared trace identifier.
+- Final Java 21 run of `./gradlew --offline check integrationTest bootJar`
+  passed in 1m 50s. All 67 standard tests and 46 MySQL integration tests
+  passed with zero skipped. The initial run caught a browser fixture that
+  reused a window width with recent data. The final fixture verifies the new
+  window, scoped counts, and denied access after grant revocation.
+  Pilot replay and live integrations were outside this increment.

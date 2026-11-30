@@ -12,9 +12,11 @@ dependencies {
     implementation platform('org.springframework.boot:spring-boot-dependencies:3.5.16')
     testImplementation platform('org.springframework.boot:spring-boot-dependencies:3.5.16')
     implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.liquibase:liquibase-core'
+    implementation 'org.springframework.ai:spring-ai-openai:1.1.8'
     runtimeOnly 'com.mysql:mysql-connector-j'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.testcontainers:mysql'
@@ -35,4 +37,22 @@ tasks.register('integrationTest', Test) {
     useJUnitPlatform { includeTags 'integration' }
     systemProperty 'user.timezone', 'Pacific/Honolulu'
     shouldRunAfter tasks.named('test')
+}
+
+def replayCases = new groovy.json.JsonSlurper().parse(file('examples/pilot/replay-cases.json')).scenarios
+tasks.register('pilotReplay', Test) {
+    description = 'Replays the documented synthetic pilot acceptance cases'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    systemProperty 'user.timezone', 'Pacific/Honolulu'
+    inputs.file('examples/pilot/replay-cases.json')
+    filter {
+        replayCases.each { scenario -> includeTestsMatching(scenario.test as String) }
+    }
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+    shouldRunAfter tasks.named('integrationTest')
 }

@@ -7,7 +7,9 @@ import java.util.concurrent.Semaphore;
 
 public final class PolicyDispatcher {
     public enum Status { SUCCESS, NO_DATA, DISABLED, FORBIDDEN, MISSING, UNAVAILABLE, INVALID_CONFIG, LIMIT_EXCEEDED, REVOKED }
-    public record Result(Status status,String reason,ObservationProvider.Observation observation) {}
+    /** Internal observation result. The admitted policy is retained for deferred consumers. */
+    public record Result(Status status,String reason,ObservationProvider.Observation observation,
+                         PolicyStore.Snapshot admittedPolicy) {}
     private final PolicyGate gate;
     private final DispatchAdmission admission;
     private final Map<String,ObservationProvider> providers;
@@ -37,7 +39,8 @@ public final class PolicyDispatcher {
         if(!after.allowed() || !before.snapshot().equals(after.snapshot()))
             return result(Status.REVOKED,"Result discarded after policy/configuration change");
         if(observation==null) return result(Status.UNAVAILABLE,"No provider response");
-        return new Result(observation.samples().isEmpty()?Status.NO_DATA:Status.SUCCESS,"Synthetic observation",observation);
+        return new Result(observation.samples().isEmpty()?Status.NO_DATA:Status.SUCCESS,
+                "Synthetic observation",observation,after.snapshot());
     }
-    private Result result(Status status,String reason) { return new Result(status,reason,null); }
+    private Result result(Status status,String reason) { return new Result(status,reason,null,null); }
 }

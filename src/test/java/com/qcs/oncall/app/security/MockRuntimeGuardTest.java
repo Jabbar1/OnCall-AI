@@ -85,4 +85,18 @@ class MockRuntimeGuardTest {
     void rejectsAlternateDatasourceConfiguration(String property) {
         assertThrows(IllegalStateException.class, () -> MockRuntimeGuard.verify(local().withProperty(property, "alternate")));
     }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "spring.liquibase.drop-first,true",
+            "spring.liquibase.change-log,classpath:alternate.sql",
+            "spring.sql.init.mode,always",
+            "spring.datasource.hikari.connection-init-sql,SELECT 1",
+            "spring.datasource.hikari.connection-test-query,SELECT 1"
+    })
+    void rejectsOverridesOfManagedDatabaseInitialization(String property, String value) {
+        var failure = assertThrows(IllegalStateException.class,
+                () -> MockRuntimeGuard.verify(local().withProperty(property,value)));
+        assertTrue(failure.getMessage().contains(property));
+    }
 }

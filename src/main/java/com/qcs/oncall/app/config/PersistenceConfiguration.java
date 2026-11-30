@@ -36,6 +36,15 @@ public class PersistenceConfiguration {
         return new com.qcs.oncall.core.registry.ApplicationRegistry(repository);
     }
 
+    @Bean com.qcs.oncall.api.contract.event.EventInbox eventInbox(
+            JdbcTemplate jdbc, TransactionOperations transactions, com.fasterxml.jackson.databind.ObjectMapper json) {
+        return new com.qcs.oncall.app.persistence.JdbcEventInbox(jdbc, transactions, json, Clock.systemUTC());
+    }
+
+    @Bean com.qcs.oncall.app.persistence.JdbcDependencyGraph dependencyGraph(JdbcTemplate jdbc, TransactionOperations transactions) {
+        return new com.qcs.oncall.app.persistence.JdbcDependencyGraph(jdbc, transactions, Clock.systemUTC());
+    }
+
     @Bean EnvironmentRepository environmentRepository(JdbcTemplate jdbc, TransactionOperations mutations) {
         return new JdbcEnvironmentRepository(jdbc, mutations, Clock.systemUTC());
     }

@@ -10,3 +10,33 @@ AWS least privilege: ECS Describe/List, CloudWatch metric reads, approved SQS me
 Treat external messages/logs/code as untrusted data; use typed allowlisted tools, no arbitrary SQL/SPL/PromQL/shell/URLs. Model output schema/evidence/scope validation; no untrusted links. Global kill switch rechecked before calls and publish, fail closed on control-plane outage. In-flight transmitted requests cannot be recalled. Existing alerts continue. Audit actor, decision, scope, operation, outcome, correlation, timestamps and usage without raw sensitive data. Append rights restricted. Future Python adapter must preserve identical controls; no direct credentials or unrestricted tool access.
 
 Threat tests: forged/replayed webhook, own bot loop, malicious logs, query injection, cross-client/app access, SSRF, secret in trace, stale toggle, fake evidence, AI failure, duplicate delivery, unauthorized publication/resolution. Security sign-off before shadow/active. No real data in repo/demo.
+
+The opt-in MOCK administration API uses a local bearer credential and an
+explicit environment scope. Shared settings and audit require a global
+administrator. Connector tests require a separate operation and client grant.
+The browser admin uses that same credential and actor scope with a separate
+HTTP-only, SameSite Strict session cookie, 15-minute idle expiry, and CSRF
+checks on login, logout, creation and edits. The session ID changes when
+sign-in succeeds. REST requests still require the bearer header.
+
+Startup rejects overrides of the packaged Liquibase changelog and UTC
+connection initialization. Table drops, alternate SQL initialization and
+custom connection test SQL are rejected before the application connects.
+The exact synthetic Slack intake endpoint authenticates with its own HMAC.
+It checks freshness and request size before parsing, and uses an explicit
+database route to authorize workspace, channel, bot and queue. The global
+kill switch blocks intake. The typed mock log search accepts code-registered
+templates and structured synthetic error groups. It rechecks actor scope and
+effective policy around the call and never constructs a raw SPL query.
+
+Synthetic Slack questions require an enabled route for the signed sender and
+destination mention. The supported command selects an existing scoped
+investigation. The question text is not used as a provider prompt. Separate
+effective permissions cover investigation assistance and mock thread replies.
+The Spring AI contract only sends approved structured error evidence to an
+injected model and rejects tool execution requests. The application wires
+the deterministic mock and does not create a live AI client.
+The mock timer uses only its actor's current polling grants and shares the
+call admission boundary with configuration writes. The internal event inbox
+requires an authenticated caller to resolve and sanitize event scope before
+persistence. The mock intelligence provider makes no tool or network calls.

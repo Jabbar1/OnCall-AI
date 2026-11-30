@@ -23,7 +23,6 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
         SELECT a.id, a.service_key, e.environment_key, p.profile_key, a.owner_team, a.enabled, a.mode, a.revision
         FROM applications a JOIN environments e ON e.id=a.environment_id
         LEFT JOIN application_profiles p ON p.id=a.profile_id
-        WHERE a.service_key=? AND e.environment_key=?
         """;
     public JdbcApplicationRepository(JdbcTemplate jdbc, TransactionOperations tx, Clock clock, ObjectMapper json) {
         this.jdbc=jdbc; this.tx=tx; this.clock=clock; this.json=json;
@@ -98,10 +97,8 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
     }
     @Override public List<Application> applications(String environment, long afterId, int limit) {
         page(afterId,limit);
-        return List.copyOf(jdbc.query(SELECT.replace("WHERE a.service_key=? AND e.environment_key=?",
-                        "WHERE e.environment_key=? AND a.id>? ORDER BY a.id LIMIT ?"),
-                (rs,row)->new Application(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                        rs.getString(5),rs.getBoolean(6),rs.getString(7),rs.getLong(8)),environment,afterId,limit));
+        return List.copyOf(jdbc.query(SELECT+" WHERE e.environment_key=? AND a.id>? ORDER BY a.id LIMIT ?",
+                this::readApplication,environment,afterId,limit));
     }
     private long environmentId(String key) {
         return jdbc.query("SELECT id FROM environments WHERE environment_key=?",(rs,row)->rs.getLong(1),key)
@@ -123,9 +120,15 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
             });
         } catch (DuplicateKeyException duplicate) { throw new AlreadyRegistered(); }
     }
+    @Override public Optional<Application> findById(long id) {
+        return jdbc.query(SELECT+" WHERE a.id=?",this::readApplication,id).stream().findFirst();
+    }
+    private Application readApplication(java.sql.ResultSet rs,int row) throws java.sql.SQLException {
+        return new Application(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
+                rs.getString(5),rs.getBoolean(6),rs.getString(7),rs.getLong(8));
+    }
     @Override public Optional<Application> find(String service, String environment) {
-        return jdbc.query(SELECT,(rs,row)->new Application(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                rs.getString(5),rs.getBoolean(6),rs.getString(7),rs.getLong(8)),service,environment).stream().findFirst();
+        return jdbc.query(SELECT+" WHERE a.service_key=? AND e.environment_key=?",this::readApplication,service,environment).stream().findFirst();
     }
     @Override public Application update(String service, String environment, String profile, String owner, boolean enabled, long revision, String actor) {
         return tx.execute(status -> {

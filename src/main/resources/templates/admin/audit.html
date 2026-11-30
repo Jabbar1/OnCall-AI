@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration audit · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin}">← Applications</a>
+  <h1>Configuration audit</h1>
+  <p th:if="${rows.isEmpty()}">There are no audit entries on this page.</p>
+  <section th:if="${!rows.isEmpty()}" class="panel table-wrap">
+    <table>
+      <thead><tr><th scope="col">UTC time</th><th scope="col">Actor</th><th scope="col">Change</th></tr></thead>
+      <tbody>
+      <tr th:each="entry : ${rows}">
+        <td th:text="${entry.occurredAt}"></td><td th:text="${entry.actor}"></td>
+        <td><details><summary><span th:text="${entry.action}"></span> <span th:text="${entry.resourceType}"></span> <span th:text="${entry.resourceKey}"></span></summary>
+          <p th:if="${entry.before != null}">Before <code th:text="${entry.before}"></code></p>
+          <p>After <code th:text="${entry.after}"></code></p>
+        </details></td>
+      </tr>
+      </tbody>
+    </table>
+  </section>
+  <a th:if="${next != null}" th:href="@{/admin/audit(afterId=${next})}">Next page</a>
+</main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<main class="narrow">
+  <p class="brand">QCS OnCall AI</p>
+  <section class="panel">
+    <h1>Admin sign-in</h1>
+    <p>Enter the local admin token configured for this instance.</p>
+    <p class="error" th:if="${error}" th:text="${error}" role="alert"></p>
+    <form method="post" th:action="@{/admin/login}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <label for="token">Admin token</label>
+      <input id="token" name="token" type="password" required maxlength="256" autocomplete="off">
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

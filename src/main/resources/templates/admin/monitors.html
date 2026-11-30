@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monitors · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin/applications(environment=${environment})}">← Applications</a>
+  <h1>Monitors</h1>
+  <p th:text="${environment}"></p>
+  <p>Each service is evaluated against its own error baseline. Tracing an individual request across services requires a shared trace ID.</p>
+  <section th:each="monitor : ${rows}" class="panel">
+    <h2 th:text="${monitor.name}"></h2>
+    <p><span th:text="${monitor.client}"></span> ·
+      <span th:if="${monitor.slack}">Mock Slack</span>
+      <span th:if="${monitor.slack && monitor.email}"> and </span><span th:if="${monitor.email}">Mock email</span>
+    </p>
+    <ul>
+      <li th:each="member : ${members[monitor.id]}" th:with="health=${member.health}">
+        <span th:text="${member.target.service}"></span> · <span th:text="${member.target.key}"></span> ·
+        <strong th:text="${health.status}"></strong>
+        <span th:if="${health.windowStart != null}" th:text="| · Window start ${health.windowStart}|"></span>
+        <span th:if="${health.status == 'UNKNOWN' && health.windowStart == null}"> · No recent result for this window size</span>
+        <th:block th:if="${health.decisions != null}">
+          <span th:unless="${health.decisions.path('observedCount').isNull()}" th:text="| · Errors ${health.decisions.path('observedCount').asText()}|"></span>
+          <span th:unless="${health.decisions.path('baselineCount').isNull()}" th:text="| · Baseline ${health.decisions.path('baselineCount').asText()}|"></span>
+          <span th:if="${health.decisions.path('reason').asText() == 'INSUFFICIENT_HISTORY'}"> · Waiting for four comparable windows</span>
+        </th:block>
+      </li>
+    </ul>
+    <form method="post" th:action="@{/admin/monitors/{id}/window(id=${monitor.id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="environment" th:value="${environment}">
+      <input type="hidden" name="revision" th:value="${monitor.revision}">
+      <label>Search window
+        <select name="window" required>
+          <option th:each="minutes : ${windowOptions}" th:value="${minutes}" th:text="|${minutes} min|"
+                  th:selected="${minutes == monitor.window}"></option>
+        </select>
+      </label>
+      <button type="submit">Save window</button>
+    </form>
+  </section>
+  <a th:if="${next != null}" th:href="@{/admin/monitors(environment=${environment},afterId=${next})}">Next page</a>
+  <section class="panel">
+    <h2>Create monitor</h2>
+    <form method="get" th:action="@{/admin/monitors}">
+      <input type="hidden" name="environment" th:value="${environment}">
+      <label for="service-filter">Filter by service or service/binding keys (comma-separated)</label>
+      <input id="service-filter" name="services" th:value="${services}" maxlength="5200">
+      <button type="submit">Filter bindings</button>
+    </form>
+    <p th:if="${moreBindings}">Showing the first 200 bindings. Use service/binding keys to find specific bindings.</p>
+    <p th:if="${available.isEmpty()}">No Splunk monitoring bindings match.</p>
+    <form th:unless="${available.isEmpty()}" method="post" th:action="@{/admin/monitors}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="environment" th:value="${environment}">
+      <label for="monitor-name">Monitor name</label><input id="monitor-name" name="name" maxlength="100" required>
+      <label for="monitor-client">Client scope</label><input id="monitor-client" name="client" maxlength="64" required>
+      <fieldset>
+        <legend>Services and bindings</legend>
+        <label class="check" th:each="target : ${available}">
+          <input type="checkbox" name="bindings" th:value="${target.binding}">
+          <span th:text="|${target.service} · ${target.key}|"></span>
+        </label>
+      </fieldset>
+      <label for="monitor-window">Search window</label>
+      <select id="monitor-window" name="window" required>
+        <option th:each="minutes : ${windowOptions}" th:value="${minutes}" th:text="|${minutes} min|" th:selected="${minutes == 5}"></option>
+      </select>
+      <fieldset>
+        <legend>Mock alert destinations</legend>
+        <p>Enter a destination for Slack, email, or both.</p>
+        <label for="monitor-slack">Slack workspace and channel</label>
+        <input id="monitor-slack" name="slack" placeholder="TWORKSPACE:CCHANNEL" maxlength="65">
+        <label for="monitor-email">Email address</label>
+        <input id="monitor-email" name="email" type="email" placeholder="oncall@example.test" maxlength="254">
+      </fieldset>
+      <button type="submit">Create monitor</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

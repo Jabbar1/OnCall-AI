@@ -17,6 +17,14 @@ spring:
 server:
   address: 127.0.0.1
   port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: strict
+      tracking-modes: cookie
+  tomcat:
+    max-http-form-post-size: 32KB
   error:
     include-message: never
     include-stacktrace: never

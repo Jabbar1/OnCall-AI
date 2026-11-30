@@ -3,4 +3,14 @@
  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
  <include file="001-foundation.sql" relativeToChangelogFile="true"/>
+ <include file="002-mock-slack.sql" relativeToChangelogFile="true"/>
+ <include file="003-mock-dlq.sql" relativeToChangelogFile="true"/>
+ <include file="004-dependencies.sql" relativeToChangelogFile="true"/>
+ <include file="005-http-windows.sql" relativeToChangelogFile="true"/>
+ <include file="006-log-windows.sql" relativeToChangelogFile="true"/>
+ <include file="007-mock-slack-qa.sql" relativeToChangelogFile="true"/>
+ <include file="008-release-identity.sql" relativeToChangelogFile="true"/>
+ <include file="009-operations.sql" relativeToChangelogFile="true"/>
+ <include file="010-log-checkpoints.sql" relativeToChangelogFile="true"/>
+ <include file="011-monitor-sections.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

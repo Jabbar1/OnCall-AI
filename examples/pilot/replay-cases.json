@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "mode": "MOCK",
+  "scenarios": [
+    {
+      "id": "alert-to-local-reply",
+      "test": "com.qcs.oncall.app.ApplicationIntegrationTest.signedSlackIntakeAuthenticatesRoutesAndDeduplicatesBeforeAcknowledging",
+      "expected": "Authenticated synthetic alert produces one durable logical event, survives lease recovery, and records scoped mock results. Malformed work reaches dead letter."
+    },
+    {
+      "id": "shared-connector-disable",
+      "test": "com.qcs.oncall.app.PolicyIntegrationTest.pollingDisableDoesNotDisableQueriesOrOtherApplicationAndFullBindingDisableBlocksBoth",
+      "expected": "A disabled polling feature stops new calls for one application while another continues. Full binding disable blocks polling and queries."
+    },
+    {
+      "id": "provider-outage",
+      "test": "com.qcs.oncall.app.PolicyIntegrationTest.providerFailureAndNoDataAreNotHealthyAndDoNotStopOtherApplications",
+      "expected": "An unavailable or empty provider is distinguishable from healthy telemetry and does not stop another application."
+    },
+    {
+      "id": "transaction-rollback",
+      "test": "com.qcs.oncall.app.DatabaseIntegrationTest.eventInboxDeduplicatesAndRollsBackWhenProcessingEnqueueFails",
+      "expected": "An enqueue failure rolls back inbox acceptance and retry creates one logical event."
+    },
+    {
+      "id": "monitoring-isolation",
+      "test": "com.qcs.oncall.app.ApplicationIntegrationTest.mockProactiveMonitoringAndGraphRespectClientAndPerNodeScope",
+      "expected": "Graph and metric reads respect client scope, insufficient telemetry stays unknown, and global deny blocks observations."
+    },
+    {
+      "id": "ai-evidence",
+      "test": "com.qcs.oncall.ai.spring.OpenAiIntelligenceAdapterTest.sendsOnlyApprovedEvidenceAndRejectsUnknownSelectionsAndPromptInjection",
+      "expected": "The simulated model sees only approved evidence and cannot invent evidence IDs or execute tools."
+    },
+    {
+      "id": "release-abstention",
+      "test": "com.qcs.oncall.app.ApplicationIntegrationTest.releaseCorrelationUsesScopedImmutableBuildsAndLatestReconciledSnapshot",
+      "expected": "Reconciliation wins over conflicting equal-time observations, and mixed or unknown versions suppress attribution."
+    },
+    {
+      "id": "operations-verified-closure",
+      "test": "com.qcs.oncall.app.ApplicationIntegrationTest.scopedIncidentLifecycleAndDailyReportsAreAuditedAndIdempotent",
+      "expected": "Scoped incident actions require valid revisions and resolution evidence. A daily report replays its saved result without duplicate output."
+    },
+    {
+      "id": "live-profile-blocked",
+      "test": "com.qcs.oncall.app.ApplicationIntegrationTest.actualEntrypointRejectsProductionProfile",
+      "expected": "The application rejects a production profile at startup."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connector instances · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin}">← Applications</a>
+  <h1>Connector instances</h1>
+  <section class="panel">
+    <h2>Create instance</h2>
+    <form method="post" th:action="@{/admin/connectors}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <label for="key">Instance key</label><input id="key" name="key" maxlength="128" required>
+      <label for="type">Connector type</label>
+      <select id="type" name="type" required>
+        <option th:each="type : ${types}" th:value="${type.key}" th:text="${type.key}"></option>
+      </select>
+      <label for="endpoint">Mock endpoint</label><input id="endpoint" name="endpoint" placeholder="mock://grafana" maxlength="256" required>
+      <label class="check"><input type="checkbox" name="enabled" value="true"> Enabled</label>
+      <button type="submit">Create instance</button>
+    </form>
+  </section>
+  <section class="panel" th:each="instance : ${rows}">
+    <h2 th:text="${instance.key}"></h2>
+    <p class="muted">Instance ID <strong th:text="${instance.id}"></strong> · <span th:text="${instance.typeKey}"></span></p>
+    <form method="post" th:action="@{/admin/connectors/{id}(id=${instance.id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="revision" th:value="${instance.revision}">
+      <label class="check"><input type="checkbox" name="enabled" value="true" th:checked="${instance.enabled}"> Enabled</label>
+      <button type="submit">Save status</button>
+    </form>
+  </section>
+  <p th:if="${rows.isEmpty()}">No connector instances on this page.</p>
+  <a th:if="${next != null}" th:href="@{/admin/connectors(afterId=${next})}">Next page</a>
+</main>
+</body>
+</html>

@@ -115,10 +115,41 @@ class FeaturePolicyTest {
             }
         }
     }
+    @Test void scheduledPollUsesOnlyCurrentPollingGrantsAndEffectivePolicy() {
+        var admission = new MockDispatchAdmission();
+        var authorization = new MockOperationAuthorization(admission);
+        var store = mock(PolicyStore.class);
+        var gate = new FeaturePolicy(store, authorization);
+        var provider = mock(ObservationProvider.class);
+        when(provider.typeKey()).thenReturn("mock");
+        when(provider.schemaVersion()).thenReturn(1);
+        when(provider.observe(any(), any())).thenReturn(new ObservationProvider.Observation(List.of()));
+        var dispatcher = new PolicyDispatcher(gate, admission, List.of(provider), 1);
+        var scheduler = new com.qcs.oncall.app.scheduling.MockPollingScheduler(
+                new PollingCoordinator(gate, dispatcher), authorization, request.actor(),
+                mock(com.qcs.oncall.app.monitoring.HttpWindowRecorder.class),
+                mock(com.qcs.oncall.app.monitoring.LogWindowRecorder.class));
+        scheduler.poll();
+        verifyNoInteractions(store);
+
+        authorization.replaceGrants(request.actor(), Set.of(
+                new MockOperationAuthorization.Grant("service", "local", "metrics", "grafana.poll", "client"),
+                new MockOperationAuthorization.Grant("service", "local", "metrics", "grafana.query", "client")));
+        when(store.read(request)).thenReturn(Optional.of(state(false, true, true, true, true)));
+        scheduler.poll();
+        when(store.read(request)).thenReturn(Optional.of(state(true, true, true, true, true)));
+        scheduler.poll();
+        authorization.replaceGrants(request.actor(), Set.of());
+        scheduler.poll();
+        verify(store, times(4)).read(request);
+        verifyNoMoreInteractions(store);
+        verify(provider, times(1)).observe(eq(request), any());
+    }
+
     @Test void missingClientScopeAndNonPollingJobsAreRejected() {
         assertThrows(IllegalArgumentException.class,()->new ExecutionRequest("service","local","metrics","grafana.poll","actor",null));
         var coordinator=new PollingCoordinator(mock(PolicyGate.class),mock(PolicyDispatcher.class));
-        assertThrows(IllegalArgumentException.class,()->coordinator.configure(List.of(new ExecutionRequest("service","local","metrics","grafana.query","actor","client"))));
-        assertThrows(IllegalArgumentException.class,()->coordinator.configure(List.of(request,request)));
+        assertThrows(IllegalArgumentException.class,()->coordinator.reconcile(List.of(new ExecutionRequest("service","local","metrics","grafana.query","actor","client"))));
+        assertThrows(IllegalArgumentException.class,()->coordinator.reconcile(List.of(request,request)));
     }
 }

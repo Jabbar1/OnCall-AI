@@ -18,6 +18,7 @@ public interface ApplicationRepository {
     List<Profile> profiles(long afterId, int limit);
     List<Application> applications(String environment, long afterId, int limit);
     Application create(String service, String environment, String profile, String owner, boolean enabled, String actor);
+    Optional<Application> findById(long id);
     Optional<Application> find(String service, String environment);
     Application update(String service, String environment, String profile, String owner,
                        boolean enabled, long expectedRevision, String actor);

@@ -20,6 +20,7 @@ public class ConnectorConfiguration {
         return args -> registry.verifyPersistedTypes();
     }
     @Bean ConnectorType mockGrafanaType() { return new MockGrafanaType(); }
+    @Bean ConnectorType mockSlackThreadType() { return new com.qcs.oncall.connectors.mock.MockSlackThreadType(); }
     @Bean ConnectorRepository connectorRepository(JdbcTemplate jdbc,TransactionOperations mutations,ObjectMapper json) {
         return new JdbcConnectorRepository(jdbc,mutations,json,Clock.systemUTC());
     }

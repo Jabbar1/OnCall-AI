@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connector bindings · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame edit">
+  <a th:href="@{/admin/applications/{id}(id=${app.id})}">← Application settings</a>
+  <a class="next-link" th:if="${globalAdmin}" th:href="@{/admin/connectors}">Connector instances</a>
+  <h1>Connector bindings</h1>
+  <p><strong th:text="${app.serviceKey}"></strong> · <span th:text="${app.environmentKey}"></span></p>
+  <section class="panel">
+    <h2>Add binding</h2>
+    <form method="post" th:action="@{/admin/applications/{id}/bindings(id=${app.id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <label for="key">Binding key</label><input id="key" name="key" maxlength="128" required>
+      <label for="instanceId">Shared instance ID</label><input id="instanceId" name="instanceId" type="number" min="1" required>
+      <label for="mapping-key">Mapping key</label>
+      <input id="mapping-key" name="mappingKey" placeholder="dashboardUid, catalog or threadScope" maxlength="64" required>
+      <label for="mapping-value">Mapping value</label>
+      <input id="mapping-value" name="mappingValue" maxlength="128" required>
+      <label for="operations">Operation keys, comma-separated</label>
+      <input id="operations" name="operations" placeholder="grafana.poll, grafana.query, grafana.metadata" maxlength="4096">
+      <label class="check"><input type="checkbox" name="enabled" value="true"> Enabled</label>
+      <button type="submit">Add binding</button>
+    </form>
+  </section>
+  <section class="panel" th:each="binding : ${rows}">
+    <div class="bar"><h2 th:text="${binding.key}"></h2>
+      <a th:href="@{/admin/applications/{id}/bindings/{bid}/features(id=${app.id},bid=${binding.id})}">Feature settings</a>
+    </div>
+    <p class="muted">Instance ID <strong th:text="${binding.instanceId}"></strong></p>
+    <form method="post" th:action="@{/admin/applications/{id}/bindings/{bid}(id=${app.id},bid=${binding.id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="revision" th:value="${binding.revision}">
+      <div th:each="mapping : ${binding.mapping}">
+        <label>Mapping key <input name="mappingKey" maxlength="64" required th:value="${mapping.key}"></label>
+        <label>Mapping value <input name="mappingValue" maxlength="128" required th:value="${mapping.value}"></label>
+      </div>
+      <label>Operation keys, comma-separated <input name="operations" maxlength="4096" th:value="${#strings.setJoin(binding.operations, ', ')}"></label>
+      <label class="check"><input type="checkbox" name="enabled" value="true" th:checked="${binding.enabled}"> Enabled</label>
+      <button type="submit">Save binding</button>
+    </form>
+    <form class="subform" method="post" th:action="@{/admin/applications/{id}/bindings/{bid}/test(id=${app.id},bid=${binding.id})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <label>Client scope <input name="clientScope" maxlength="64" required></label>
+      <button class="secondary" type="submit">Test connection</button>
+    </form>
+  </section>
+  <p th:if="${rows.isEmpty()}">No connector bindings on this page.</p>
+  <a th:if="${next != null}" th:href="@{/admin/applications/{id}/bindings(id=${app.id},afterId=${next})}">Next page</a>
+</main>
+</body>
+</html>
