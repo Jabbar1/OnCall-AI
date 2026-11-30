@@ -1,6 +1,10 @@
 package com.qcs.oncall.app.web;
 
 import com.qcs.oncall.api.contract.policy.PolicyStore;
+import com.qcs.oncall.api.contract.policy.DispatchAdmission;
+import com.qcs.oncall.app.operations.JdbcIncidentOperations;
+import com.qcs.oncall.app.operations.OperationsAccess;
+import com.qcs.oncall.core.operations.IncidentLifecycle;
 import com.qcs.oncall.app.monitoring.MonitorSections;
 import com.qcs.oncall.app.monitoring.LogHealth;
 import com.qcs.oncall.api.contract.repository.ApplicationRepository;
@@ -34,7 +38,12 @@ final class AdminPages {
     private static final int PAGE_SIZE = 25;
 
     record ApplicationForm(String serviceKey, String environmentKey, String profileKey, String ownerTeam,
-                           Boolean enabled, Long expectedRevision) {}
+                           String primaryContact, String teamEmail, Boolean enabled, Long expectedRevision) {
+        ApplicationRepository.Ownership ownership() {
+            return primaryContact == null && teamEmail == null ? null
+                    : new ApplicationRepository.Ownership(optional(primaryContact),optional(teamEmail));
+        }
+    }
 
     private final MockAdminIdentity identity;
     private final ApplicationRegistry applications;
@@ -46,12 +55,16 @@ final class AdminPages {
     private final AdminQueries queries;
     private final MonitorSections monitors;
     private final LogHealth logHealth;
+    private final OperationsAccess operationsAccess;
+    private final JdbcIncidentOperations incidents;
+    private final DispatchAdmission admission;
 
     record MonitorMember(MonitorSections.Target target, LogHealth.Health health) {}
 
     AdminPages(MockAdminIdentity identity, ApplicationRegistry applications, ApplicationRepository applicationRepository,
                EnvironmentRepository environments, ConnectorRegistry connectors, ConnectorRepository connectorRepository,
-               PolicyStore policy, AdminQueries queries, MonitorSections monitors, LogHealth logHealth) {
+               PolicyStore policy, AdminQueries queries, MonitorSections monitors, LogHealth logHealth,
+               OperationsAccess operationsAccess, JdbcIncidentOperations incidents, DispatchAdmission admission) {
         this.identity = identity;
         this.applications = applications;
         this.applicationRepository = applicationRepository;
@@ -62,6 +75,9 @@ final class AdminPages {
         this.queries = queries;
         this.monitors = monitors;
         this.logHealth = logHealth;
+        this.operationsAccess = operationsAccess;
+        this.incidents = incidents;
+        this.admission = admission;
     }
 
     @ModelAttribute
@@ -70,6 +86,78 @@ final class AdminPages {
         response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("X-Content-Type-Options", "nosniff");
+    }
+
+    @GetMapping("/applications/{id}/incidents")
+    String incidentInbox(HttpServletRequest request, @PathVariable long id,
+                         @RequestParam(defaultValue = "") String clientScope,
+                         @RequestParam(required = false) Long before, Model model) {
+        var actor = actor(request);
+        model.addAttribute("application",application(request,id));
+        model.addAttribute("clientScope",clientScope);
+        if (!clientScope.isEmpty()) {
+            validateClientScope(clientScope);
+            if (before != null && before < 1) throw new IllegalArgumentException("Invalid incident page");
+            actor.requireEnvironment(operationsAccess.require(id,clientScope,actor.id(),"incidents","incidents.read").environmentKey());
+            var page = incidents.inbox(id,clientScope,before,PAGE_SIZE+1);
+            model.addAttribute("rows",page.stream().limit(PAGE_SIZE).toList());
+            model.addAttribute("next",page.size()>PAGE_SIZE ? page.get(PAGE_SIZE-1).id() : null);
+        }
+        return "admin/incidents";
+    }
+
+    @GetMapping("/applications/{id}/incidents/{incident}")
+    String incidentDetail(HttpServletRequest request, @PathVariable long id, @PathVariable long incident,
+                          @RequestParam String clientScope, Model model) {
+        var actor = actor(request);
+        validateClientScope(clientScope);
+        var app = operationsAccess.require(id,clientScope,actor.id(),"incidents","incidents.read");
+        actor.requireEnvironment(app.environmentKey());
+        var details = incidents.read(incident,id,clientScope);
+        boolean evidenceAccess = allowed(id,clientScope,actor,"investigations","investigations.read");
+        var evidence = evidenceAccess ? incidents.evidence(incident,id,clientScope) : List.<JdbcIncidentOperations.Evidence>of();
+        model.addAttribute("application",app);
+        model.addAttribute("ownership",applicationRepository.ownership(id));
+        model.addAttribute("incidentId",incident);
+        model.addAttribute("clientScope",clientScope);
+        model.addAttribute("details",details);
+        model.addAttribute("evidenceAccess",evidenceAccess);
+        model.addAttribute("evidence",evidence.stream().limit(PAGE_SIZE).toList());
+        model.addAttribute("moreEvidence",evidence.size()>PAGE_SIZE);
+        model.addAttribute("canAcknowledge",details.incident().state() == IncidentLifecycle.State.OPEN
+                && operationsAccess.operational() && allowed(id,clientScope,actor,"incidents","incidents.acknowledge"));
+        model.addAttribute("csrf",csrf(request.getSession(false)));
+        return "admin/incident-detail";
+    }
+
+    @PostMapping("/applications/{id}/incidents/{incident}/acknowledge")
+    ModelAndView acknowledgeIncident(HttpServletRequest request, @PathVariable long id, @PathVariable long incident,
+                                     @RequestParam String csrf, @RequestParam String clientScope,
+                                     @RequestParam long revision) {
+        var actor = mutation(request,csrf);
+        validateClientScope(clientScope);
+        if (revision < 0) throw new IllegalArgumentException("Invalid incident revision");
+        admission.run(() -> {
+            var app = operationsAccess.require(id,clientScope,actor.id(),"incidents","incidents.read");
+            actor.requireEnvironment(app.environmentKey());
+            operationsAccess.require(id,clientScope,actor.id(),"incidents","incidents.acknowledge");
+            if (!operationsAccess.operational()) throw new OperationsAccess.Denied();
+            return incidents.apply(incident,id,clientScope,actor.id(),IncidentLifecycle.Action.ACKNOWLEDGE,revision,null,null);
+        });
+        return redirect("/admin/applications/" + id + "/incidents/" + incident + "?clientScope=" + clientScope);
+    }
+
+    private boolean allowed(long id, String client, MockAdminAccess.Actor actor, String binding, String operation) {
+        try {
+            operationsAccess.require(id,client,actor.id(),binding,operation);
+            return true;
+        } catch (OperationsAccess.Denied denied) {
+            return false;
+        }
+    }
+
+    private static void validateClientScope(String clientScope) {
+        if (!clientScope.matches("[a-z][a-z0-9_-]{0,63}")) throw new IllegalArgumentException("Invalid client scope");
     }
 
     @GetMapping("/monitors")
@@ -175,7 +263,7 @@ final class AdminPages {
     String createForm(HttpServletRequest request, @RequestParam String environment, Model model) {
         actor(request).requireEnvironment(environment);
         requireEnvironment(environment);
-        return form(request, model, null, new ApplicationForm("", environment, null, "", false, null), null);
+        return form(request, model, null, new ApplicationForm("", environment, null, "", null, null, false, null), null);
     }
 
     @PostMapping("/applications")
@@ -187,13 +275,13 @@ final class AdminPages {
         requireEnvironment(input.environmentKey());
         try {
             applications.register(input.serviceKey(), input.environmentKey(), optional(input.profileKey()),
-                    input.ownerTeam(), Boolean.TRUE.equals(input.enabled()), actor.id());
+                    input.ownerTeam(), Boolean.TRUE.equals(input.enabled()), actor.id(), input.ownership());
         } catch (ApplicationRepository.AlreadyRegistered conflict) {
             response.setStatus(409);
             return new ModelAndView(form(request, model, null, input, "This application is already registered in the environment."), model.asMap());
         } catch (IllegalArgumentException | ApplicationRepository.MissingReference invalid) {
             response.setStatus(400);
-            return new ModelAndView(form(request, model, null, input, "Check the application key, owner and profile."), model.asMap());
+            return new ModelAndView(form(request, model, null, input, "Check the application key, ownership details and profile."), model.asMap());
         }
         return redirect("/admin/applications?environment=" + input.environmentKey());
     }
@@ -201,8 +289,9 @@ final class AdminPages {
     @GetMapping("/applications/{id}")
     String editForm(HttpServletRequest request, @PathVariable long id, Model model) {
         var app = application(request, id);
+        var ownership = applicationRepository.ownership(id);
         return form(request, model, id, new ApplicationForm(app.serviceKey(), app.environmentKey(),
-                app.profileKey(), app.ownerTeam(), app.enabled(), app.revision()), null);
+                app.profileKey(), app.ownerTeam(), ownership.primaryContact(), ownership.teamEmail(), app.enabled(), app.revision()), null);
     }
 
     @PostMapping("/applications/{id}")
@@ -212,17 +301,17 @@ final class AdminPages {
         verifyCsrf(request, csrf);
         var existing = application(request, id);
         var scoped = new ApplicationForm(existing.serviceKey(), existing.environmentKey(), input.profileKey(),
-                input.ownerTeam(), input.enabled(), input.expectedRevision());
+                input.ownerTeam(), input.primaryContact(), input.teamEmail(), input.enabled(), input.expectedRevision());
         try {
             if (input.expectedRevision() == null) throw new IllegalArgumentException("Revision is required");
             applications.update(existing.serviceKey(), existing.environmentKey(), optional(input.profileKey()),
-                    input.ownerTeam(), Boolean.TRUE.equals(input.enabled()), input.expectedRevision(), actor.id());
+                    input.ownerTeam(), Boolean.TRUE.equals(input.enabled()), input.expectedRevision(), actor.id(), input.ownership());
         } catch (ApplicationRepository.RevisionConflict conflict) {
             response.setStatus(409);
             return new ModelAndView(form(request, model, id, scoped, "This application changed. Reload the form before saving again."), model.asMap());
         } catch (IllegalArgumentException | ApplicationRepository.MissingReference invalid) {
             response.setStatus(400);
-            return new ModelAndView(form(request, model, id, scoped, "Check the owner and profile."), model.asMap());
+            return new ModelAndView(form(request, model, id, scoped, "Check ownership details and profile."), model.asMap());
         }
         return redirect("/admin/applications?environment=" + existing.environmentKey());
     }
@@ -356,7 +445,8 @@ final class AdminPages {
     }
 
     @ExceptionHandler({ConnectorRepository.Conflict.class, ConnectorRepository.Duplicate.class, PolicyStore.Conflict.class,
-            org.springframework.dao.DuplicateKeyException.class, com.qcs.oncall.app.monitoring.LogCheckpoints.Conflict.class})
+            org.springframework.dao.DuplicateKeyException.class, com.qcs.oncall.app.monitoring.LogCheckpoints.Conflict.class,
+            IncidentLifecycle.Conflict.class})
     ModelAndView conflict(HttpServletResponse response) {
         response.setStatus(409);
         return new ModelAndView("admin/error", Map.of("message", "The resource already exists or has changed. Reload its settings."));
@@ -368,10 +458,12 @@ final class AdminPages {
     }
 
     @ExceptionHandler({AdminRequestException.class, ConnectorRepository.Missing.class, IllegalArgumentException.class,
-            org.springframework.web.bind.MethodArgumentNotValidException.class})
+            org.springframework.web.bind.MethodArgumentNotValidException.class, OperationsAccess.Denied.class,
+            JdbcIncidentOperations.Missing.class})
     ModelAndView badRequest(Exception failure, HttpServletResponse response) {
         int status = failure instanceof AdminRequestException admin ? admin.status
-                : failure instanceof ConnectorRepository.Missing ? 404 : 400;
+                : failure instanceof OperationsAccess.Denied ? 403
+                : failure instanceof ConnectorRepository.Missing || failure instanceof JdbcIncidentOperations.Missing ? 404 : 400;
         response.setStatus(status);
         return new ModelAndView("admin/error", java.util.Map.of("message", switch (status) {
             case 403 -> "Access to this page or form was denied.";

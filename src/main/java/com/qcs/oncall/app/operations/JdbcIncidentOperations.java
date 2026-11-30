@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,9 @@ public final class JdbcIncidentOperations {
     }
 
     public record Details(Incident incident, Sla sla) {}
+    public record Summary(long id, Instant window, long occurrences, State state) {}
+    public record Evidence(long eventId, Instant occurredAt, String component, String errorCode, Long count) {}
+
     record Group(String fingerprint, Instant window, Incident incident) {}
 
     private final JdbcTemplate jdbc;
@@ -32,6 +36,31 @@ public final class JdbcIncidentOperations {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.slaMinutes = slaMinutes;
+    }
+
+    public List<Summary> inbox(long application, String client, Long before, int limit) {
+        return jdbc.query("""
+                SELECT g.id,g.window_start,g.occurrences,COALESCE(o.lifecycle,'OPEN')
+                FROM dlq_incident_groups g LEFT JOIN incident_operations o ON o.incident_id=g.id
+                WHERE g.application_id=? AND g.client_scope=? AND g.id<? ORDER BY g.id DESC LIMIT ?
+                """,(rs,row) -> new Summary(rs.getLong(1),instant(rs,2),rs.getLong(3),State.valueOf(rs.getString(4))),
+                application,client,before == null ? Long.MAX_VALUE : before,limit);
+    }
+
+    public List<Evidence> evidence(long incident, long application, String client) {
+        var group = group(incident,application,client);
+        return jdbc.query("""
+                SELECT e.id,e.occurred_at,f.component,f.error_code,f.error_count
+                FROM operational_events e JOIN dlq_investigations i ON i.event_id=e.id
+                JOIN JSON_TABLE(i.evidence_json,'$[*]' COLUMNS(
+                  fingerprint CHAR(64) PATH '$.fingerprint', component VARCHAR(128) PATH '$.errors.component',
+                  error_code VARCHAR(64) PATH '$.errors.code', error_count BIGINT PATH '$.errors.count')) f
+                  ON f.fingerprint=?
+                WHERE e.app_id=? AND i.client_scope=? AND e.occurred_at>=? AND e.occurred_at<?
+                ORDER BY e.occurred_at DESC,e.id DESC LIMIT 26
+                """,(rs,row) -> new Evidence(rs.getLong(1),instant(rs,2),rs.getString(3),rs.getString(4),
+                        rs.getObject(5,Long.class)),group.fingerprint(),application,client,utc(group.window()),
+                utc(group.window().plusSeconds(900)));
     }
 
     public Details read(long incidentId, long appId, String clientScope) {

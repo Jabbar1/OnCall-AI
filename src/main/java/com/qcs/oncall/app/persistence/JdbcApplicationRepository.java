@@ -107,21 +107,30 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
     private Long profileId(String key) {
         return key == null ? null : findProfile(key).orElseThrow(MissingReference::new).id();
     }
-    @Override public Application create(String service, String environment, String profile, String owner, boolean enabled, String actor) {
+    @Override public Application create(String service, String environment, String profile, String owner, boolean enabled, String actor, Ownership contacts) {
         try {
             return tx.execute(status -> {
                 long environmentId=environmentId(environment);
                 Long profileId=profileId(profile);
-                jdbc.update("INSERT INTO applications(service_key,environment_id,profile_id,owner_team,enabled,mode) VALUES (?,?,?,?,?,'MOCK')",
-                        service,environmentId,profileId,owner,enabled);
+                var savedContacts = contacts == null ? new Ownership(null,null) : contacts;
+                jdbc.update("""
+                        INSERT INTO applications(service_key,environment_id,profile_id,owner_team,enabled,mode,primary_contact,team_email)
+                        VALUES (?,?,?,?,?,'MOCK',?,?)
+                        """,service,environmentId,profileId,owner,enabled,savedContacts.primaryContact(),savedContacts.teamEmail());
                 var result=find(service,environment).orElseThrow();
-                audit(actor,"APPLICATION",Long.toString(result.id()),"CREATE",null,result);
+                audit(actor,"APPLICATION",Long.toString(result.id()),"CREATE",null,applicationAudit(result,savedContacts));
                 return result;
             });
         } catch (DuplicateKeyException duplicate) { throw new AlreadyRegistered(); }
     }
     @Override public Optional<Application> findById(long id) {
         return jdbc.query(SELECT+" WHERE a.id=?",this::readApplication,id).stream().findFirst();
+    }
+    @Override public Ownership ownership(long applicationId) {
+        return jdbc.query("""
+                SELECT primary_contact,team_email FROM applications WHERE id=?
+                """,(rs,row) -> new Ownership(rs.getString(1),rs.getString(2)),applicationId)
+                .stream().findFirst().orElseThrow(MissingReference::new);
     }
     private Application readApplication(java.sql.ResultSet rs,int row) throws java.sql.SQLException {
         return new Application(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
@@ -130,18 +139,29 @@ public final class JdbcApplicationRepository implements ApplicationRepository {
     @Override public Optional<Application> find(String service, String environment) {
         return jdbc.query(SELECT+" WHERE a.service_key=? AND e.environment_key=?",this::readApplication,service,environment).stream().findFirst();
     }
-    @Override public Application update(String service, String environment, String profile, String owner, boolean enabled, long revision, String actor) {
+    @Override public Application update(String service, String environment, String profile, String owner, boolean enabled, long revision, String actor, Ownership contacts) {
         return tx.execute(status -> {
             var before=find(service,environment).orElseThrow(MissingReference::new);
             if (before.revision()!=revision) throw new RevisionConflict();
             Long profileId=profileId(profile);
-            int changed=jdbc.update("UPDATE applications SET profile_id=?,owner_team=?,enabled=?,revision=revision+1 WHERE id=? AND revision=?",
-                    profileId,owner,enabled,before.id(),revision);
+            var previousContacts = ownership(before.id());
+            var savedContacts = contacts == null ? previousContacts : contacts;
+            int changed=jdbc.update("""
+                    UPDATE applications SET profile_id=?,owner_team=?,enabled=?,primary_contact=?,team_email=?,revision=revision+1
+                    WHERE id=? AND revision=?
+                    """,profileId,owner,enabled,savedContacts.primaryContact(),savedContacts.teamEmail(),before.id(),revision);
             if(changed!=1) throw new RevisionConflict();
             var after=new Application(before.id(),service,environment,profile,owner,enabled,before.mode(),revision+1);
-            audit(actor,"APPLICATION",Long.toString(after.id()),"UPDATE",before,after);
+            audit(actor,"APPLICATION",Long.toString(after.id()),"UPDATE",
+                    applicationAudit(before,previousContacts),applicationAudit(after,savedContacts));
             return after;
         });
+    }
+    private com.fasterxml.jackson.databind.JsonNode applicationAudit(Application application, Ownership contacts) {
+        var snapshot = json.<com.fasterxml.jackson.databind.node.ObjectNode>valueToTree(application);
+        snapshot.put("primaryContactConfigured",contacts.primaryContact() != null);
+        snapshot.put("teamEmailConfigured",contacts.teamEmail() != null);
+        return snapshot;
     }
     private void audit(String actor,String type,String key,String action,Object before,Object after) {
         try {

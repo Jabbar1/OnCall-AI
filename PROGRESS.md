@@ -623,3 +623,37 @@ by missing credentials.
   reused a window width with recent data. The final fixture verifies the new
   window, scoped counts, and denied access after grant revocation.
   Pilot replay and live integrations were outside this increment.
+
+## 2026-11-30 — Browser incident workspace
+
+- Added a local application and client scoped DLQ inbox, incident detail,
+  and acknowledgement form. The inbox shows newest incident groups first.
+  Detail shows ownership, lifecycle, acknowledgement SLA and up to 25
+  matching findings. Findings require the investigation-read grant.
+- Acknowledgement goes through dispatch admission and the existing incident
+  lifecycle transaction, including audit and revision checks. No changes to
+  the schema, REST contract or notification transports.
+- This increment uses existing synthetic DLQ incidents. Linking proactive
+  monitor findings into incidents remains the next workflow increment.
+- Java 21 `./gradlew --offline check integrationTest bootJar` completed in
+  1m 53s. All 67 standard tests and 46 Docker MySQL integration tests passed
+  with zero skips. The HTTP regression confirmed scoped matching evidence,
+  grant revocation, CSRF, stale-revision rejection and one audit row.
+  Pilot replay and live integrations were outside this increment.
+
+## 2026-11-30 — Application ownership details
+
+- Added an Ownership section to the existing local application create and
+  edit forms. Each application retains its required owning team and can
+  store a primary on-call contact and shared team email.
+- Added a forward-only migration with nullable contact fields. The existing
+  application revision guards ownership changes. Older application updates
+  that omit the fields preserve saved contacts.
+- The scoped incident detail displays ownership contacts. Configuration
+  audit snapshots record whether contacts are configured and omit their
+  raw values. Existing REST request and response contracts remain intact.
+- Java 21 `./gradlew --offline check integrationTest bootJar` passed in
+  1m 54s. All 67 standard tests and 46 MySQL integration tests passed with
+  zero skips. The tests covered create, edit, validation, legacy field
+  preservation, audit redaction and scoped incident display. Pilot replay
+  and live integrations were outside this increment.

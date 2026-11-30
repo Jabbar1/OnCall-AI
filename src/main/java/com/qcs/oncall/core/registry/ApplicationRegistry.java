@@ -1,6 +1,7 @@
 package com.qcs.oncall.core.registry;
 
 import com.qcs.oncall.api.contract.repository.ApplicationRepository;
+import com.qcs.oncall.api.contract.repository.ApplicationRepository.Ownership;
 import java.util.Optional;
 import java.util.Map;
 import java.util.List;
@@ -47,17 +48,37 @@ public final class ApplicationRegistry {
     }
     public ApplicationRepository.Application register(String service, String environment, String profile,
                                                        String owner, boolean enabled, String actor) {
+        return register(service,environment,profile,owner,enabled,actor,null);
+    }
+    public ApplicationRepository.Application register(String service, String environment, String profile,
+            String owner, boolean enabled, String actor, Ownership contacts) {
         validate(service,environment,profile,owner,actor);
-        return repository.create(service,environment,profile,owner,enabled,actor);
+        validateOwnership(contacts);
+        return repository.create(service,environment,profile,owner,enabled,actor,contacts);
     }
     public Optional<ApplicationRepository.Application> find(String service, String environment) {
         key(service,128); key(environment,64); return repository.find(service,environment);
     }
     public ApplicationRepository.Application update(String service, String environment, String profile,
             String owner, boolean enabled, long revision, String actor) {
+        return update(service,environment,profile,owner,enabled,revision,actor,null);
+    }
+    public ApplicationRepository.Application update(String service, String environment, String profile,
+            String owner, boolean enabled, long revision, String actor, Ownership contacts) {
         validate(service,environment,profile,owner,actor);
+        validateOwnership(contacts);
         if (revision < 0) throw new IllegalArgumentException("Revision must be nonnegative");
-        return repository.update(service,environment,profile,owner,enabled,revision,actor);
+        return repository.update(service,environment,profile,owner,enabled,revision,actor,contacts);
+    }
+    private static void validateOwnership(Ownership contacts) {
+        if (contacts == null) return;
+        String contact = contacts.primaryContact();
+        String email = contacts.teamEmail();
+        if (contact != null && (!contact.matches("[A-Za-z0-9][A-Za-z0-9 ._@-]{0,127}") || !contact.equals(contact.strip()))
+                || email != null && (email.length() > 254 || !email.matches(
+                        "[A-Za-z0-9_+%-]+(?:[.][A-Za-z0-9_+%-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:[.][A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+"))) {
+            throw new IllegalArgumentException("Invalid ownership contact");
+        }
     }
     private static void validate(String service, String environment, String profile, String owner, String actor) {
         key(service,128); key(environment,64);

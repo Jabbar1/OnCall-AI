@@ -13,4 +13,5 @@
  <include file="009-operations.sql" relativeToChangelogFile="true"/>
  <include file="010-log-checkpoints.sql" relativeToChangelogFile="true"/>
  <include file="011-monitor-sections.sql" relativeToChangelogFile="true"/>
+ <include file="012-application-ownership.sql" relativeToChangelogFile="true"/>
 </databaseChangeLog>

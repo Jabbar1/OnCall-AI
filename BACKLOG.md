@@ -17,6 +17,7 @@ M1 foundation acceptance passed on the pinned Docker-backed MySQL 8.4 suite. See
 | M2-01 | Implemented and verified: server-rendered application list/create/edit | T02 UI |
 | M2-02 | Implemented and verified: connector instances, application bindings and validation UI | T02/T05 |
 | M2-03 | Implemented and verified: application feature toggles, effective provenance and audit UI | T03/T04 |
+| M2-04 | Application ownership form with team, on-call contact and shared email | Scoped admin form and incident detail |
 | M3-01 | Implemented and verified: signed Slack fixture ingress, scoped routing and durable deduplication | T06 |
 | M3-02 | Implemented and verified: bounded mock Splunk template and structured errors | T07 |
 | M3-03 | Implemented and verified: scoped error fingerprints and 15-minute incident grouping | T07; client isolation |
@@ -40,6 +41,8 @@ M1 foundation acceptance passed on the pinned Docker-backed MySQL 8.4 suite. See
 | M7-02 | Verified: scoped lifecycle, SLA, authority and local escalation | T13 |
 | M7-03 | Verified: human resolution records tied to scoped incident evidence | T13 |
 | M7-04 | Deferred optional handover/configurable workflow (P1) | T12/T13 |
+| M7-05 | Browser incident workspace for scoped DLQ inbox, evidence and acknowledgement | T07/T13 |
+| M7-06 | Planned: link proactive monitor elevations to incidents with evidence-backed grouping | Include unrelated simultaneous failures and per-service authorization |
 | M8-01 | Synthetic replay verified; approved historical cases and RCA measurement pending | T15 |
 | M8-02 | Local scope and startup guards verified; enterprise SSO and security sign-off pending | approval/threat tests |
 | M8-03 | Offline recovery rehearsed; approved live shadow pilot pending | T14/T15 |

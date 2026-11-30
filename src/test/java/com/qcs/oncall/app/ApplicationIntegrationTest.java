@@ -186,13 +186,17 @@ class ApplicationIntegrationTest {
             var create = call(client, base + "/applications/new?environment=" + environment, "GET", null, null);
             assertEquals(200, create.statusCode(), create.body());
             String csrf = csrfFrom(create.body());
-            var data = "&serviceKey=synthetic-browser&ownerTeam=fixture&enabled=true&environmentKey=" + environment;
+            var data = "&serviceKey=synthetic-browser&ownerTeam=fixture&enabled=true&environmentKey=" + environment
+                    + "&primaryContact=fixture-oncall&teamEmail=fixture-team%40example.test";
             assertEquals(403, form(client, base + "/applications", "csrf=" + loginCsrf + data).statusCode());
             assertEquals(303, form(client, base + "/applications", "csrf=" + csrf + data).statusCode());
             assertEquals(409, form(client, base + "/applications", "csrf=" + csrf + data).statusCode());
             var created = registry.find("synthetic-browser", environment).orElseThrow();
             String editUrl = base + "/applications/" + created.id();
-            assertEquals(200, call(client, editUrl, "GET", null, null).statusCode());
+            var ownerForm = call(client, editUrl, "GET", null, null);
+            assertEquals(200,ownerForm.statusCode(),ownerForm.body());
+            assertTrue(ownerForm.body().contains("fixture-oncall"),ownerForm.body());
+            assertTrue(ownerForm.body().contains("fixture-team@example.test"),ownerForm.body());
             var update = "csrf=" + csrf + "&ownerTeam=updated&expectedRevision=0";
             assertEquals(303, form(client, editUrl, update).statusCode());
             assertEquals(409, form(client, editUrl, update).statusCode());
@@ -200,6 +204,18 @@ class ApplicationIntegrationTest {
             assertFalse(saved.enabled());
             assertEquals(1, saved.revision());
             assertEquals("updated", saved.ownerTeam());
+            var repository = context.getBean(com.qcs.oncall.api.contract.repository.ApplicationRepository.class);
+            assertEquals("fixture-team@example.test",repository.ownership(created.id()).teamEmail());
+            var contacts = "csrf=" + csrf + "&ownerTeam=updated&expectedRevision=1&primaryContact=&teamEmail=";
+            assertEquals(400,form(client,editUrl,contacts + "invalid-email").statusCode());
+            assertEquals(303,form(client,editUrl,contacts + "new-team%40example.test").statusCode());
+            assertNull(repository.ownership(created.id()).primaryContact());
+            assertEquals("new-team@example.test",repository.ownership(created.id()).teamEmail());
+            var jdbc = context.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
+            assertEquals(0,jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM configuration_audit WHERE resource_type='APPLICATION' AND resource_key=?
+                    AND (safe_after_json LIKE '%@example.test%' OR safe_before_json LIKE '%@example.test%')
+                    """,Integer.class,Long.toString(created.id())));
             assertEquals(303, form(client, base + "/logout", "csrf=" + csrf).statusCode());
             assertEquals(303, call(client, editUrl, "GET", null, null).statusCode());
         }
@@ -824,7 +840,9 @@ class ApplicationIntegrationTest {
             jdbc.update("DELETE FROM global_settings WHERE setting_key='emergency-disable'");
             context.getBean(EnvironmentRepository.class).create(environment,true,"fixture");
             var app = context.getBean(com.qcs.oncall.core.registry.ApplicationRegistry.class)
-                    .register("fixture-ops",environment,null,"fixture",true,"fixture");
+                    .register("fixture-ops",environment,null,"fixture",true,"fixture",
+                            new com.qcs.oncall.api.contract.repository.ApplicationRepository.Ownership(
+                                    "operations-oncall","operations@example.test"));
             var authorization = context.getBean(com.qcs.oncall.app.security.MockOperationAuthorization.class);
             var grants = new java.util.HashSet<com.qcs.oncall.app.security.MockOperationAuthorization.Grant>();
             for (String permission : java.util.List.of("incidents.read","incidents.acknowledge","incidents.escalate","incidents.resolve")) {
@@ -837,6 +855,8 @@ class ApplicationIntegrationTest {
             }
             grants.add(new com.qcs.oncall.app.security.MockOperationAuthorization.Grant(app.serviceKey(),
                     environment,"reports-reply","slack.mock-reply","client-one"));
+            grants.add(new com.qcs.oncall.app.security.MockOperationAuthorization.Grant(app.serviceKey(),
+                    environment,"investigations","investigations.read","client-one"));
             authorization.replaceGrants("ops-fixture",grants);
             var registry = context.getBean(com.qcs.oncall.core.registry.ConnectorRegistry.class);
             String slack = environment + "-reply";
@@ -868,7 +888,10 @@ class ApplicationIntegrationTest {
             jdbc.update("""
                     INSERT INTO dlq_investigations(event_id,client_scope,status,search_status,evidence_json,completed_at)
                     VALUES (?,'client-one','COMPLETE','SUCCESS',?,?)
-                    """,evidence,"[{\"fingerprint\":\"" + fingerprint + "\"}]",at);
+                    """,evidence,"""
+                    [{"fingerprint":"%s","errors":{"component":"fixture-upstream","code":"DEPENDENCY_TIMEOUT","count":3}},
+                     {"fingerprint":"%s","errors":{"component":"unrelated-upstream","code":"DEPENDENCY_TIMEOUT","count":1}}]
+                    """.formatted(fingerprint,"b".repeat(64)),at);
             String base = "http://127.0.0.1:" + context.getWebServer().getPort() + "/api/v1";
             String scope = "?applicationId=" + app.id() + "&clientScope=client-one";
             String path = base + "/incidents/" + incident;
@@ -880,7 +903,43 @@ class ApplicationIntegrationTest {
             assertEquals(409,call(client,path+"/escalate"+scope,"POST",token,"{\"expectedRevision\":0}").statusCode());
             assertEquals(409,call(client,path+"/resolve"+scope,"POST",token,
                     "{\"expectedRevision\":1,\"verifiedEventId\":" + evidence + ",\"resolution\":\"DEPENDENCY_RECOVERED\"}").statusCode());
-            assertEquals(200,call(client,path+"/acknowledge"+scope,"POST",token,"{\"expectedRevision\":1}").statusCode());
+            try (var browser = HttpClient.newBuilder().cookieHandler(new java.net.CookieManager()).build()) {
+                String admin = base.replace("/api/v1","/admin");
+                var login = call(browser,admin+"/login","GET",null,null);
+                assertEquals(303,form(browser,admin+"/login","csrf="+csrfFrom(login.body())+"&token="+token).statusCode());
+                String inboxPage = admin + "/applications/" + app.id() + "/incidents";
+                var listed = call(browser,inboxPage+"?clientScope=client-one","GET",null,null);
+                assertEquals(200,listed.statusCode(),listed.body());
+                assertTrue(listed.body().contains("#"+incident),listed.body());
+                assertEquals(403,call(browser,inboxPage+"?clientScope=client-two","GET",null,null).statusCode());
+                String detail = inboxPage + "/" + incident;
+                var opened = call(browser,detail+"?clientScope=client-one","GET",null,null);
+                assertEquals(200,opened.statusCode(),opened.body());
+                assertTrue(opened.body().contains("fixture-upstream"),opened.body());
+                assertTrue(opened.body().contains("operations-oncall"),opened.body());
+                assertTrue(opened.body().contains("operations@example.test"),opened.body());
+                assertFalse(opened.body().contains("unrelated-upstream"),opened.body());
+                String acknowledgement = "clientScope=client-one&revision=1&csrf=" + csrfFrom(opened.body());
+                assertEquals(403,form(browser,detail+"/acknowledge","clientScope=client-one&revision=1&csrf=invalid").statusCode());
+                var limited = new java.util.HashSet<>(grants);
+                limited.removeIf(grant -> grant.operation().equals("investigations.read")
+                        || grant.operation().equals("incidents.acknowledge"));
+                authorization.replaceGrants("ops-fixture",limited);
+                var restricted = call(browser,detail+"?clientScope=client-one","GET",null,null);
+                assertEquals(200,restricted.statusCode(),restricted.body());
+                assertFalse(restricted.body().contains("fixture-upstream"),restricted.body());
+                assertEquals(403,form(browser,detail+"/acknowledge",acknowledgement).statusCode());
+                authorization.replaceGrants("ops-fixture",grants);
+                assertEquals(303,form(browser,detail+"/acknowledge",acknowledgement).statusCode());
+                assertEquals(409,form(browser,detail+"/acknowledge",acknowledgement).statusCode());
+                var acknowledged = call(browser,detail+"?clientScope=client-one","GET",null,null);
+                assertEquals(200,acknowledged.statusCode(),acknowledged.body());
+                assertTrue(acknowledged.body().contains("Acknowledged by ops-fixture"),acknowledged.body());
+                assertEquals(1,jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM configuration_audit
+                        WHERE resource_type='INCIDENT' AND resource_key=? AND action='ACKNOWLEDGE' AND actor_id='ops-fixture'
+                        """,Integer.class,Long.toString(incident)));
+            }
             assertEquals(400,call(client,path+"/resolve"+scope,"POST",token,
                     "{\"expectedRevision\":2,\"verifiedEventId\":" + unrelated + ",\"resolution\":\"DEPENDENCY_RECOVERED\"}").statusCode());
             var verified = call(client,path+"/resolve"+scope,"POST",token,

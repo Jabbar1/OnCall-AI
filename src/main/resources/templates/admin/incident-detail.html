@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incident · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame">
+  <a th:href="@{/admin/applications/{id}/incidents(id=${application.id},clientScope=${clientScope})}">← DLQ incidents</a>
+  <h1 th:text="|Incident #${incidentId}|"></h1>
+  <p th:text="|${application.serviceKey} · ${application.environmentKey} · ${clientScope} · Owner ${application.ownerTeam}|"></p>
+  <p th:if="${ownership.primaryContact != null}" th:text="|Primary contact ${ownership.primaryContact}|"></p>
+  <p th:if="${ownership.teamEmail != null}" th:text="|Team email ${ownership.teamEmail}|"></p>
+  <section class="panel" th:with="incident=${details.incident}">
+    <h2 th:text="${incident.state}"></h2>
+    <p th:text="|Acknowledgement SLA ${details.sla} · Due ${incident.acknowledgementDue}|"></p>
+    <p th:if="${incident.acknowledgedAt != null}" th:text="|Acknowledged by ${incident.acknowledgedBy} at ${incident.acknowledgedAt}|"></p>
+    <form th:if="${canAcknowledge}" method="post" th:action="@{/admin/applications/{id}/incidents/{incident}/acknowledge(id=${application.id},incident=${incidentId})}">
+      <input type="hidden" name="csrf" th:value="${csrf}">
+      <input type="hidden" name="clientScope" th:value="${clientScope}">
+      <input type="hidden" name="revision" th:value="${incident.revision}">
+      <button type="submit">Acknowledge incident</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Investigation evidence</h2>
+    <p th:unless="${evidenceAccess}">Viewing evidence requires investigation access for this client.</p>
+    <p th:if="${evidenceAccess && evidence.isEmpty()}">No matching evidence is available.</p>
+    <div class="table-wrap" th:if="${!evidence.isEmpty()}">
+      <table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Occurred at (UTC)</th><th scope="col">Component</th><th scope="col">Error code</th><th scope="col">Count</th></tr></thead>
+        <tbody>
+        <tr th:each="finding : ${evidence}">
+          <th scope="row" th:text="${finding.eventId}"></th><td th:text="${finding.occurredAt}"></td>
+          <td th:text="${finding.component ?: 'Unavailable'}"></td><td th:text="${finding.errorCode ?: 'Unavailable'}"></td>
+          <td th:text="${finding.count ?: 'Unavailable'}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <p th:if="${moreEvidence}">Showing the latest 25 findings.</p>
+  </section>
+</main>
+</body>
+</html>

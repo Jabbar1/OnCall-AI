@@ -88,3 +88,13 @@ The scheduled database workflow checks two selected services and one
 unselected service. It verifies scoped Slack and email outbox rows, channel
 authorization, deduplication, direct settings edits, monitor window edits
 and discarding an in-flight result after a window resize.
+
+The local incident workspace is exercised over HTTP with a signed-in browser
+session. The workflow covers the scoped inbox, fingerprint-filtered findings,
+client isolation, independent evidence and acknowledgement grants, CSRF,
+stale revisions and a single matching acknowledgement audit row.
+
+The application admin workflow exercises creating and editing ownership
+contacts, validation, stale revision handling, and omission of contact
+values from audit snapshots. The incident detail workflow verifies that
+responders can see ownership contacts for their authorized application.

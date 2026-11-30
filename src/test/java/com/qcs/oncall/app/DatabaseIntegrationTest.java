@@ -42,7 +42,7 @@ class DatabaseIntegrationTest {
     private String key() { return "test-" + UUID.randomUUID(); }
 
     @Test void cleanMigrationCreatesTwentySevenInnoDbTablesAndRestartDoesNotReapply() {
-        assertEquals(28, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
+        assertEquals(29, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
         assertEquals(27, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name NOT IN ('DATABASECHANGELOG','DATABASECHANGELOGLOCK') AND engine = 'InnoDB'", Integer.class));
         String key = key();
         repository.create(key, true, "test-actor");
@@ -52,7 +52,7 @@ class DatabaseIntegrationTest {
         var stored = repository.find(key).orElseThrow();
         assertFalse(stored.enabled());
         assertEquals(1, stored.revision());
-        assertEquals(28, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
+        assertEquals(29, jdbc.queryForObject("SELECT COUNT(*) FROM DATABASECHANGELOG", Integer.class));
     }
 
     private void assertCheckViolation(org.junit.jupiter.api.function.Executable action) {

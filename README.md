@@ -196,7 +196,22 @@ See `PROGRESS.md`, `BACKLOG.md`, and `docs/decisions/ADR-014-Single-Module-Local
 Original ZIPs and historical review evidence are retained. The single-module
 layout and Liquibase choice are explicit user overrides to the supplied kit.
 
+### Application ownership
+
+In local administration, select an environment under **Applications** and
+choose **Create application** or open an existing application. Enter the
+owning team and optionally a primary on-call alias and shared team email.
+Responders with incident access can see these details on the incident page.
+The email is a contact reference for responders.
+
 ## Optional local operations
+
+In the local admin, open an application and select **DLQ incidents**. Enter
+its client scope to see recent incidents, open a detail page, and inspect
+matching investigation findings. The workspace uses `incidents.read`
+for incident access, `investigations.read` for evidence, and
+`incidents.acknowledge` for acknowledgement. Acknowledgements record the
+actor and time in the incident lifecycle and audit trail.
 
 The [operations APIs](docs/API_CONTRACTS.md) support scoped incident
 acknowledgement, manual escalation and verified resolution. The mock

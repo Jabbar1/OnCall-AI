@@ -10,6 +10,7 @@
 <main class="frame edit">
   <a th:href="@{/admin/applications(environment=${input.environmentKey})}">← Applications</a>
   <a class="next-link" th:if="${id != null}" th:href="@{/admin/applications/{id}/bindings(id=${id})}">Connector bindings</a>
+  <a class="next-link" th:if="${id != null}" th:href="@{/admin/applications/{id}/incidents(id=${id})}">DLQ incidents</a>
   <h1 th:text="${id == null} ? 'Create application' : 'Edit application'"></h1>
   <section class="panel">
     <p>Environment <strong th:text="${input.environmentKey}"></strong></p>
@@ -22,8 +23,15 @@
       <label for="serviceKey">Application key</label>
       <input id="serviceKey" name="serviceKey" required maxlength="128" pattern="[a-z][a-z0-9_\-]*"
           th:value="${input.serviceKey}" th:readonly="${id != null}">
-      <label for="ownerTeam">Owner team</label>
-      <input id="ownerTeam" name="ownerTeam" required maxlength="128" th:value="${input.ownerTeam}">
+      <fieldset>
+        <legend>Ownership</legend>
+        <label for="ownerTeam">Owning team</label>
+        <input id="ownerTeam" name="ownerTeam" required maxlength="128" th:value="${input.ownerTeam}">
+        <label for="primaryContact">Primary contact or on-call alias</label>
+        <input id="primaryContact" name="primaryContact" maxlength="128" th:value="${input.primaryContact}">
+        <label for="teamEmail">Shared team email</label>
+        <input id="teamEmail" name="teamEmail" type="email" maxlength="254" th:value="${input.teamEmail}">
+      </fieldset>
       <label for="profileKey">Profile key (optional)</label>
       <input id="profileKey" name="profileKey" maxlength="64" pattern="[a-z][a-z0-9_\-]*" th:value="${input.profileKey}">
       <label class="check"><input name="enabled" type="checkbox" value="true" th:checked="${input.enabled}"> Enabled</label>

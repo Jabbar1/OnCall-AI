@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Incidents · QCS OnCall AI</title><link rel="stylesheet" th:href="@{/admin-assets/admin.css}">
+</head>
+<body>
+<header class="header"><div class="frame bar"><a class="brand" th:href="@{/admin}">QCS OnCall AI</a></div></header>
+<main class="frame">
+  <a th:href="@{/admin/applications/{id}(id=${application.id})}" th:text="|← ${application.serviceKey}|"></a>
+  <h1>DLQ incidents</h1>
+  <p th:text="|${application.environmentKey} · Owner ${application.ownerTeam}|"></p>
+  <section class="panel">
+    <form method="get" th:action="@{/admin/applications/{id}/incidents(id=${application.id})}">
+      <label for="client-scope">Client scope</label>
+      <input id="client-scope" name="clientScope" th:value="${clientScope}" required maxlength="64" pattern="[a-z][a-z0-9_\-]{0,63}">
+      <button type="submit">View incidents</button>
+    </form>
+    <p th:if="${rows != null && rows.isEmpty()}">No incidents on this page for the selected client.</p>
+    <div class="table-wrap" th:if="${rows != null && !rows.isEmpty()}">
+      <table>
+        <thead><tr><th scope="col">Incident</th><th scope="col">Window start (UTC)</th><th scope="col">Occurrences</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+        <tr th:each="row : ${rows}">
+          <th scope="row"><a th:href="@{/admin/applications/{id}/incidents/{incident}(id=${application.id},incident=${row.id},clientScope=${clientScope})}" th:text="|#${row.id}|"></a></th>
+          <td th:text="${row.window}"></td><td th:text="${row.occurrences}"></td><td th:text="${row.state}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <a th:if="${next != null}" th:href="@{/admin/applications/{id}/incidents(id=${application.id},clientScope=${clientScope},before=${next})}">Older incidents</a>
+  </section>
+</main>
+</body>
+</html>
